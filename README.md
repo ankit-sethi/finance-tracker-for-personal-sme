@@ -218,11 +218,9 @@ See **INSTRUCTIONS.md** for full setup steps.
 ---
 
 ## 📌 Future Roadmap
-
-* Recurring payment detection
 * Budget tracking & alerts
 * Auto expense categorization learning
-
+* Pro-active alert for budget limits
 ---
 
 ## 👤 Author
