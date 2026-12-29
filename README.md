@@ -239,3 +239,9 @@ Built as a personal AI systems project demonstrating:
 ## ⭐ If you like this project
 
 Give it a star and feel free to fork!
+
+---
+
+## License
+
+MIT. See [LICENSE](LICENSE).
