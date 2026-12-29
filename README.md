@@ -2,7 +2,7 @@
 
 Track all your income and expenses. Understand net cash flows.
 
-An AI-powered personal assistant that automatically collects expense data from Gmail/SMS, stores it in a structured database, and allows natural-language financial queries via semantic search and SQL reasoning.
+An AI-powered personal assistant that automatically collects expense data from Gmail/SMS/Statements(card/bank), stores it in a structured database, and allows natural-language financial queries via semantic search and SQL reasoning.
 
 ## ⚡ Quick start
 
