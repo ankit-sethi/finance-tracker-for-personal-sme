@@ -12,8 +12,10 @@ log-in. Gmail alert setup for new installs comes in v2; SMS later.
 
 ## New install
 
-**You need:** Python 3.10+, Docker Desktop (running), Git, an OpenAI API key, and a
-Telegram bot token (message @BotFather on Telegram, send `/newbot`, copy the token).
+**You need:** Windows 10 or 11 (or macOS / Linux without the scheduling scripts),
+Python 3.11 to 3.14, Docker Desktop (running; on Windows it uses WSL 2), Git, an OpenAI
+API key with billing set up, a Telegram bot token (message @BotFather on Telegram, send
+`/newbot`, copy the token), and PDF statements from a supported Indian bank or card.
 
 ```powershell
 git clone https://github.com/ankit-sethi/finance-tracker
@@ -34,7 +36,8 @@ The script is safe to re-run. It:
 8. on Windows, asks whether to start the assistant at log-in (off unless you say yes) and
    whether to back up the database every night (on unless you say no).
 
-**Pair the bot:** start it with `python app/telegram_bot.py` (or `.\launch.ps1` on Windows),
+**Pair the bot:** start it with `python app/telegram_bot.py` (or
+`powershell -ExecutionPolicy Bypass -File .\launch.ps1` on Windows),
 then open the link on your phone and tap **Start**. The first account to send that code
 becomes the only one the bot answers; everyone else is ignored. To move the bot to another
 account later: `python scripts/setup.py --pair-telegram`, restart the bot, open the new link.
@@ -43,7 +46,7 @@ Then:
 
 ```powershell
 python app/smoke_test.py               # use .venv\Scripts\python.exe if setup created .venv
-.\launch.ps1                           # Windows: Postgres, dashboard, bot, inbox watcher
+powershell -ExecutionPolicy Bypass -File .\launch.ps1   # Windows: Postgres, dashboard, bot, inbox watcher
 ```
 
 Import statements by dropping PDFs into `inbox\` (a password-protected PDF needs a
@@ -207,6 +210,25 @@ https://developers.google.com/identity/protocols/oauth2#expiration
 - `scripts/setup.py`: one-command setup for a new copy (stdlib only), including Telegram pairing; `app/env_file.py` writes `.env` keys.
 - Telegram bot pairs with whoever opens the one-time link from setup, then answers only that account.
 - `app/run_daily.py` (ingest + reclassify), `app/logging_setup.py`, `app/smoke_test.py`, `scripts\*.ps1`; `launch.ps1` starts the bot and watcher, binds the API to 127.0.0.1 and takes `-NoBrowser`.
+
+## Troubleshooting
+
+- **`.\launch.ps1 cannot be loaded because running scripts is disabled`:** run it as
+  `powershell -ExecutionPolicy Bypass -File .\launch.ps1`, or allow local scripts for your
+  user once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- **Setup says the Python version is wrong:** install Python 3.13 and run
+  `py -3.13 scripts/setup.py` (Windows) or `python3.13 scripts/setup.py`.
+- **`pip install` fails with "blocked by your organization" or a DLL load error on
+  Windows:** Windows Smart App Control can block compiled packages. That's why SQLAlchemy is
+  installed from source in `app/requirements.txt`; the same `--no-binary <package>` line works
+  for another package it blocks.
+- **Docker is installed but not running:** start Docker Desktop and wait until it says it's
+  running, then run setup again.
+- **Port 5432 is already in use:** set `DB_PORT=5433` (or any free port) in `.env` and run
+  setup again.
+- **The bot doesn't answer the pairing link:** the bot has to be running when you open the
+  link. Start it, then open the link again; if it was already used, run
+  `python scripts/setup.py --pair-telegram` for a new one.
 
 ## For the maintainer: bringing in changes from a private dev repo
 

@@ -85,8 +85,11 @@ def is_placeholder(v):
 # ── 1 ────────────────────────────────────────────────────────────────────────
 def check_tools():
     step(1, "Checking Python and Docker")
-    if sys.version_info < (3, 10):
-        fail(f"Python 3.10 or newer is needed (this is {sys.version.split()[0]}).")
+    v = sys.version_info
+    if v < (3, 11) or v >= (3, 15):
+        fail(f"Python 3.11 to 3.14 is needed (this is {sys.version.split()[0]}). The pinned packages "
+             "have no builds outside that range. Get 3.13 from https://www.python.org/downloads/ "
+             "and run setup with it (on Windows: py -3.13 scripts/setup.py).")
     if not shutil.which("docker"):
         fail("Docker not found. Install Docker Desktop: https://docs.docker.com/get-docker/")
     if run(["docker", "info"]).returncode != 0:
@@ -270,7 +273,7 @@ def schedule(skip):
     startup = yes("Start the assistant (database, dashboard, bot, inbox watcher) every time you log in?", False)
     backup = yes("Back up the database every night at 23:30 (keeps the last 14)?", True)
     if not startup and not backup:
-        say("  No scheduled tasks. Start it when you need it with .\\launch.ps1")
+        say("  No scheduled tasks. Start it when you need it with: powershell -ExecutionPolicy Bypass -File .\\launch.ps1")
         return
     args = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
             str(ROOT / "scripts" / "register_tasks.ps1")]
@@ -312,7 +315,7 @@ def main():
     say(f"  - Check everything:      {pyname} app/smoke_test.py")
     say("  - Import statements:     drop PDFs into inbox/ while the watcher runs (see GO_LIVE.md)")
     if os.name == "nt":
-        say("  - Start it now:          .\\launch.ps1")
+        say("  - Start it now:          powershell -ExecutionPolicy Bypass -File .\\launch.ps1")
     else:
         say("  - Run it:                see GO_LIVE.md")
 

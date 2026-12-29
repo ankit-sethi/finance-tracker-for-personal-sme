@@ -6,27 +6,45 @@ An AI-powered personal assistant that automatically collects expense data from G
 
 ## ⚡ Quick start
 
-Run your own copy on your computer (Python 3.10+, Docker Desktop, an OpenAI key and a Telegram bot token from @BotFather):
+**You need:**
+
+| | |
+|---|---|
+| Computer | Windows 10 or 11 (start at log-in and nightly backup are Windows-only; on macOS / Linux the rest works when run by hand) |
+| Python | 3.11 to 3.14 ([python.org](https://www.python.org/downloads/)) |
+| Docker Desktop | installed and running ([docs.docker.com](https://docs.docker.com/get-docker/)); on Windows it uses WSL 2 |
+| Git | to clone the repo |
+| OpenAI API key | with billing set up; used for embeddings and plain-English questions |
+| Telegram bot token | message @BotFather on Telegram, send `/newbot`, copy the token |
+| Statements | PDF statements from a supported bank (see Features) |
 
 ```powershell
 git clone https://github.com/ankit-sethi/finance-tracker
 cd finance-tracker
-python scripts/setup.py
+python scripts/setup.py          # Windows with several Pythons: py -3.13 scripts/setup.py
 ```
 
-Setup creates `.env` with random passwords, starts Postgres, builds the schema and prints a one-time Telegram link: open it and the bot answers only you. Full guide, upgrade steps and test checklist: [GO_LIVE.md](GO_LIVE.md).
+Setup creates `.env` with random passwords, installs the packages into `.venv`, starts Postgres, builds the schema and prints a one-time Telegram link: open it and the bot answers only you. Then start everything with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\launch.ps1
+```
+
+(Windows blocks `.\launch.ps1` on its own unless local scripts are allowed; the line above runs it once without changing that setting.)
+
+Full guide, upgrade steps, troubleshooting and test checklist: [GO_LIVE.md](GO_LIVE.md).
 
 ## 🚀 Features
 
-* Gmail ingestion of bank/transaction emails
-* PDF bank statement ingestion (HDFC CC, HDFC account, SBI, Axis, Amex Credit Card, OneCard)
+* Gmail ingestion of bank/transaction emails (needs your own Google Cloud sign-in setup; guided setup planned for v2)
+* PDF statement ingestion for Indian banks and cards: HDFC credit card and savings, SBI, Axis credit card and savings, Citibank savings, Amex credit card, OneCard (Federal Bank)
 * Transaction parsing & normalization pipeline (email + PDF)
 * Debit/credit split — expenses and income tracked separately
 * PostgreSQL + pgvector storage with PII redaction
 * Embedding-based semantic search
 * Natural-language → SQL analytics
 * Telegram bot — query expenses, upload PDFs, manage merchant mappings, review SMS staging
-* SMS ingestion — iOS Shortcuts → Cloudflare Tunnel → staging table with review workflow (Android planned)
+* SMS ingestion (planned): staging table and review workflow are built; the iOS Shortcut and tunnel are not yet
 * Inbox hot-folder — drop a PDF into `inbox/` and it auto-imports
 * Power BI dashboard — 4 pre-aggregated PostgreSQL views
 * Browser dashboard — Chart.js served at `GET /dashboard` (FastAPI), with in-page PDF upload and inbox ingestion buttons
@@ -70,7 +88,7 @@ Do I have recurring subscriptions?
 
 ## 🛠 Tech Stack
 
-* Python 3.10+
+* Python 3.11 to 3.14
 * PostgreSQL
 * pgvector
 * SQLAlchemy
