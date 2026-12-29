@@ -1,0 +1,102 @@
+import re
+import logging
+from datetime import datetime
+from parsing.parse_utils import MAX_AMOUNT, parse_date, clean_merchant_name, clean_vpa
+
+logger = logging.getLogger(__name__)
+
+PAYMENT_METHOD_PATTERN = re.compile(
+    r'\b(UPI|NEFT|IMPS|RTGS|credit card|debit card|net banking)\b',
+    re.IGNORECASE
+)
+
+DATE_PATTERNS = [
+    re.compile(r'\b(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b'),
+    re.compile(r'\b(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4})\b', re.IGNORECASE),
+]
+
+AMOUNT_PATTERN = re.compile(r'(?:INR|Rs\.?)\s?([0-9,]+(?:\.[0-9]{1,2})?)', re.IGNORECASE)
+
+MERCHANT_PATTERN = re.compile(
+    r'(?:paid to|payment to|at|for|name|to)\s+([A-Za-z0-9 &.\-]+)',
+    re.IGNORECASE
+)
+
+VPA_PATTERN = re.compile(r'VPA\s+([A-Za-z0-9.\-_]+@[A-Za-z0-9.\-_]+)', re.IGNORECASE)
+
+DEBIT_PATTERN  = re.compile(r'\b(debited|spent|withdrawn)\b', re.IGNORECASE)
+CREDIT_PATTERN = re.compile(
+    r'\b(credited|received|deposited|refund(?:ed)?|reversed|cashback)\b',
+    re.IGNORECASE
+)
+
+
+def detect_txn_type(text: str) -> str:
+    """Return 'credit' when the alert is about money coming in, else 'debit'.
+
+    Many UPI debit alerts also say "credited to VPA ...", so a debit word wins
+    whenever one is present.
+    """
+    if DEBIT_PATTERN.search(text):
+        return "debit"
+    if CREDIT_PATTERN.search(text):
+        return "credit"
+    return "debit"
+
+
+def _parse_txn_date(text: str, fallback_ts: int) -> datetime:
+    for pattern in DATE_PATTERNS:
+        match = pattern.search(text)
+        if match:
+            result = parse_date(match.group(1))
+            if result:
+                return result
+    return datetime.fromtimestamp(fallback_ts / 1000)
+
+
+class TransactionParser:
+
+    def parse(self, raw: dict):
+        text = raw["raw_text"]
+        fallback_ts = raw["timestamp"]
+
+        amt = AMOUNT_PATTERN.search(text)
+        merchant_match = MERCHANT_PATTERN.search(text)
+        vpa_match = VPA_PATTERN.search(text)
+
+        score = 0
+        if amt:
+            score += 1
+        if merchant_match or vpa_match:
+            score += 1
+        if "debited" in text.lower() or CREDIT_PATTERN.search(text):
+            score += 1
+
+        if score < 2:
+            return None
+
+        amount = float(amt.group(1).replace(",", ""))
+        if amount <= 0 or amount > MAX_AMOUNT:
+            logger.warning(f"[PARSER] Rejecting implausible amount: {amount}")
+            return None
+
+        if vpa_match:
+            merchant = clean_vpa(vpa_match.group(1))
+        elif merchant_match:
+            merchant = clean_merchant_name(merchant_match.group(1)) or "Unknown"
+        else:
+            merchant = "Unknown"
+
+        payment_method_match = PAYMENT_METHOD_PATTERN.search(text)
+        payment_method = payment_method_match.group(1).upper() if payment_method_match else ""
+
+        return {
+            "txn_date": _parse_txn_date(text, fallback_ts),
+            "amount": amount,
+            "merchant": merchant,
+            "payment_method": payment_method,
+            "txn_type": detect_txn_type(text),
+            "bank_name": raw.get("bank_name", ""),
+            "source": raw.get("message_id", raw.get("source", "")),
+            "raw_text": text,
+        }

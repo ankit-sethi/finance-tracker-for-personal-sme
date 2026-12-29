@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expense Assistant Changelog</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --surface-2: #f0f0ec; --border: #dcdcd6; --grid: #ebebe6;
+    --text: #1d1d1b; --muted: #66665f; --faint: #8b8b83; --accent: #2457c5; --accent-soft: #e6edfb;
+    --keep: #1f7a4d; --keep-soft: #e3f3ea; --review: #9a6200; --review-soft: #fbf0dc; --drop: #b3261e; --drop-soft: #fbe6e4;
+    --c-categories: #2457c5; --c-dedup: #7a3fb8; --c-double: #c2410c; --c-cashflow: #0f7b6c; --c-other: #9a9a92;
+    --shadow: 0 1px 2px rgba(0,0,0,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151514; --surface: #1e1e1c; --surface-2: #272725; --border: #3a3a37; --grid: #2c2c29;
+      --text: #ececE8; --muted: #a9a9a1; --faint: #85857e; --accent: #7ea3f5; --accent-soft: #1f2b45;
+      --keep: #5fc38f; --keep-soft: #183326; --review: #e0a944; --review-soft: #3a2c12; --drop: #f08a80; --drop-soft: #3d1c19;
+      --c-categories: #7ea3f5; --c-dedup: #b48be6; --c-double: #f08c5a; --c-cashflow: #4cc2ae; --c-other: #77776f;
+      --shadow: none;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #151514; --surface: #1e1e1c; --surface-2: #272725; --border: #3a3a37; --grid: #2c2c29;
+    --text: #ececE8; --muted: #a9a9a1; --faint: #85857e; --accent: #7ea3f5; --accent-soft: #1f2b45;
+    --keep: #5fc38f; --keep-soft: #183326; --review: #e0a944; --review-soft: #3a2c12; --drop: #f08a80; --drop-soft: #3d1c19;
+    --c-categories: #7ea3f5; --c-dedup: #b48be6; --c-double: #f08c5a; --c-cashflow: #4cc2ae; --c-other: #77776f;
+    --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
+  header h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -.01em; }
+  header p { margin: 0; color: var(--muted); max-width: 70ch; }
+  .pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; margin: 20px 0 8px; }
+  .pillar { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+            box-shadow: var(--shadow); cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .pillar:hover { border-color: var(--accent); }
+  .pillar b { display: flex; align-items: center; gap: 8px; font-size: .95rem; }
+  .pillar span { color: var(--muted); font-size: .84rem; display: block; margin-top: 2px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
+
+  nav.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 24px 0 18px; overflow-x: auto; }
+  nav.tabs button { background: none; border: none; font: inherit; color: var(--muted); padding: 10px 14px;
+                    border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+  nav.tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  section[hidden] { display: none; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+  .chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px;
+          padding: 4px 11px; font: inherit; font-size: .84rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+  input[type="search"] { flex: 1 1 200px; min-width: 0; padding: 7px 11px; border: 1px solid var(--border); border-radius: 8px;
+                         background: var(--surface); color: var(--text); font: inherit; }
+  .btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px;
+         padding: 7px 13px; font: inherit; font-size: .88rem; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  :root[data-theme="dark"] .btn.primary { color: #10131a; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #10131a; } }
+  .count { color: var(--muted); font-size: .85rem; }
+
+  /* timeline */
+  .day { position: relative; padding-left: 28px; margin-bottom: 22px; }
+  .day::before { content: ""; position: absolute; left: 7px; top: 6px; bottom: -22px; width: 2px; background: var(--grid); }
+  .day:last-child::before { bottom: 0; }
+  .day > .marker { position: absolute; left: 0; top: 4px; width: 16px; height: 16px; border-radius: 50%;
+                   background: var(--surface); border: 3px solid var(--accent); }
+  .day h2 { font-size: 1.02rem; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .day h2 small { color: var(--muted); font-weight: 400; font-size: .86rem; }
+  .day .era { color: var(--muted); font-size: .86rem; margin: 2px 0 10px; }
+  .entry { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; box-shadow: var(--shadow); }
+  .entry > button { all: unset; box-sizing: border-box; display: flex; gap: 10px; width: 100%; padding: 11px 14px; cursor: pointer; align-items: flex-start; }
+  .entry > button:focus-visible { outline: 2px solid var(--accent); border-radius: 10px; }
+  .entry .chev { color: var(--faint); transition: transform .15s; margin-top: 2px; flex: none; }
+  .entry.open .chev { transform: rotate(90deg); }
+  .entry .title { font-weight: 600; }
+  .entry .sum { color: var(--muted); font-size: .9rem; }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .tag { font-size: .74rem; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted);
+         display: inline-flex; align-items: center; gap: 5px; }
+  .tag .dot { width: 7px; height: 7px; }
+  .detail { display: none; padding: 0 14px 12px 38px; font-size: .9rem; }
+  .entry.open .detail { display: block; }
+  .detail ul { margin: 0 0 8px; padding-left: 18px; }
+  .detail li { margin: 3px 0; }
+  .files { color: var(--faint); font-size: .8rem; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; word-break: break-word; }
+  .empty { color: var(--muted); padding: 20px 0; }
+
+  /* features */
+  .summary-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+  .stat { padding: 5px 12px; border-radius: 8px; font-size: .86rem; font-weight: 600; }
+  .stat.keep { background: var(--keep-soft); color: var(--keep); }
+  .stat.review { background: var(--review-soft); color: var(--review); }
+  .stat.drop { background: var(--drop-soft); color: var(--drop); }
+  .group { margin-bottom: 26px; }
+  .group h3 { font-size: 1.05rem; margin: 0 0 2px; display: flex; align-items: center; gap: 8px; }
+  .group > p { margin: 0 0 10px; color: var(--muted); font-size: .9rem; max-width: 80ch; }
+  .feat { background: var(--surface); border: 1px solid var(--border); border-left-width: 4px; border-radius: 10px;
+          padding: 11px 14px; margin-bottom: 8px; display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; box-shadow: var(--shadow); }
+  .feat[data-status="keep"] { border-left-color: var(--keep); }
+  .feat[data-status="review"] { border-left-color: var(--review); }
+  .feat[data-status="drop"] { border-left-color: var(--drop); opacity: .72; }
+  .feat .name { font-weight: 600; }
+  .feat .why { color: var(--muted); font-size: .88rem; }
+  .feat .meta { font-size: .78rem; color: var(--faint); margin-top: 4px; }
+  .feat .meta a { color: var(--accent); cursor: pointer; text-decoration: none; }
+  .feat .flag { display: inline-block; margin-top: 6px; font-size: .78rem; padding: 2px 8px; border-radius: 6px;
+                background: var(--review-soft); color: var(--review); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; height: fit-content; }
+  .seg button { border: none; background: var(--surface); color: var(--muted); font: inherit; font-size: .8rem; padding: 5px 10px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button[aria-pressed="true"][data-v="keep"] { background: var(--keep-soft); color: var(--keep); font-weight: 600; }
+  .seg button[aria-pressed="true"][data-v="review"] { background: var(--review-soft); color: var(--review); font-weight: 600; }
+  .seg button[aria-pressed="true"][data-v="drop"] { background: var(--drop-soft); color: var(--drop); font-weight: 600; }
+  .feat textarea { grid-column: 1 / -1; width: 100%; min-height: 34px; resize: vertical; border: 1px solid var(--grid);
+                   border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; font-size: .85rem; padding: 6px 8px; }
+  @media (max-width: 640px) { .feat { grid-template-columns: 1fr; } }
+
+  /* prep */
+  .prep-item { display: flex; gap: 10px; align-items: flex-start; background: var(--surface); border: 1px solid var(--border);
+               border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; }
+  .prep-item input { margin-top: 4px; width: 17px; height: 17px; accent-color: var(--keep); flex: none; }
+  .prep-item.done .pt { text-decoration: line-through; color: var(--muted); }
+  .prep-item .pd { color: var(--muted); font-size: .87rem; }
+  .prep-item .state { font-size: .74rem; padding: 1px 8px; border-radius: 999px; margin-left: 6px; }
+  .state.ok { background: var(--keep-soft); color: var(--keep); }
+  .state.todo { background: var(--review-soft); color: var(--review); }
+
+  dialog { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text);
+           width: min(860px, calc(100vw - 32px)); padding: 18px; }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog textarea { width: 100%; height: 60vh; font: 12.5px/1.5 ui-monospace, Consolas, monospace; background: var(--bg);
+                    color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+  .dlg-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; flex-wrap: wrap; }
+  .theme-toggle { float: right; }
+  footer { margin-top: 40px; color: var(--faint); font-size: .82rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <button class="btn theme-toggle" id="theme" type="button" aria-label="Toggle dark mode">◐ Theme</button>
+    <h1>Expense Assistant: changelog &amp; release plan</h1>
+    <p>How the project got here, which features to keep for the public package, and what has to happen before release.
+       Click a pillar to see every change behind it.</p>
+  </header>
+
+  <div class="pillars" id="pillars"></div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-timeline" aria-controls="p-timeline" aria-selected="true">Timeline</button>
+    <button role="tab" id="tab-features" aria-controls="p-features" aria-selected="false">Features to keep</button>
+    <button role="tab" id="tab-prep" aria-controls="p-prep" aria-selected="false">Release prep</button>
+  </nav>
+
+  <section id="p-timeline" role="tabpanel" aria-labelledby="tab-timeline">
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Search changes, e.g. card payment, OneCard, Sankey" aria-label="Search changes">
+      <button class="btn" id="expand" type="button">Expand all</button>
+    </div>
+    <div class="toolbar" id="area-chips" aria-label="Filter by area"></div>
+    <p class="count" id="tl-count"></p>
+    <div id="timeline"></div>
+  </section>
+
+  <section id="p-features" role="tabpanel" aria-labelledby="tab-features" hidden>
+    <div class="summary-bar">
+      <span class="stat keep" id="n-keep"></span><span class="stat review" id="n-review"></span><span class="stat drop" id="n-drop"></span>
+      <span style="flex:1"></span>
+      <button class="btn" id="reset-feat" type="button">Reset decisions</button>
+      <button class="btn primary" id="export" type="button">Export final document</button>
+    </div>
+    <p class="count">Mark each feature Keep, Review or Drop and add a note. Your choices are saved in this browser; export turns them into the final feature document (Markdown).</p>
+    <div id="features"></div>
+  </section>
+
+  <section id="p-prep" role="tabpanel" aria-labelledby="tab-prep" hidden>
+    <p class="count" id="prep-count"></p>
+    <div id="prep"></div>
+  </section>
+
+  <footer>Built from git history (Feb–Dec 2026) and the CLAUDE.md changelog. No personal data: features only.</footer>
+</div>
+
+<dialog id="dlg">
+  <h3 style="margin-top:0">Final feature document</h3>
+  <textarea id="md" readonly aria-label="Exported Markdown"></textarea>
+  <div class="dlg-actions">
+    <button class="btn" id="copy" type="button">Copy</button>
+    <button class="btn" id="download" type="button">Download .md</button>
+    <button class="btn primary" id="close" type="button">Close</button>
+  </div>
+</dialog>
+
+<script>
+// ── Areas ────────────────────────────────────────────────────────────────────
+// The four core pillars get a colour; supporting areas share one neutral dot.
+const AREAS = {
+  categories: { label: "Merchant categories", core: true, blurb: "Taxonomy, mappings, rules, overrides" },
+  dedup:      { label: "De-duplication",      core: true, blurb: "One row per real transaction, across channels" },
+  double:     { label: "No double counting",  core: true, blurb: "Card bills, EMIs, loans, transfers counted once" },
+  cashflow:   { label: "Net cash flow",       core: true, blurb: "Every rupee in exactly one money-in / out bucket" },
+  ingest:     { label: "Ingestion & parsers" },
+  loans:      { label: "Loans" },
+  dashboard:  { label: "Dashboard" },
+  query:      { label: "AI query & bots" },
+  tooling:    { label: "Admin & tooling" },
+};
+const areaColor = a => `var(--c-${AREAS[a].core ? a : "other"})`;
+
+// ── Timeline ─────────────────────────────────────────────────────────────────
+const DAYS = [
+  { date: "2026-02-21", era: "Foundations", entries: [
+    { t: "Gmail ingestion pipeline", areas: ["ingest", "query"],
+      s: "Bank alert e-mails → parsed transactions → PostgreSQL with vector embeddings.",
+      d: ["Gmail API client, regex parser (amount, merchant, date; score ≥ 2 to accept)",
+          "Keyword categoriser, OpenAI text-embedding-3-small (1536-dim), pgvector storage",
+          "Docker Compose for PostgreSQL 16 + pgvector"],
+      f: "ingestion/gmail_client.py, parsing/transaction_parser.py, pipelines/expense_pipeline.py, db/init.sql" },
+  ]},
+  { date: "2026-03-28", era: "Foundations", entries: [
+    { t: "Per-bank Gmail patterns + Telegram bot", areas: ["ingest", "query"],
+      s: "Bank-specific e-mail patterns for cleaner merchants; Telegram bot for quick questions.",
+      d: ["Bank-by-bank narration patterns", "Telegram bot with keyword-based answers"],
+      f: "ingestion/gmail_client.py, telegram_bot.py" },
+  ]},
+  { date: "2026-04-02", era: "Foundations", entries: [
+    { t: "PDF statements, query router, source-key de-duplication", areas: ["ingest", "query", "dedup"],
+      s: "Bank statement PDFs join e-mail as a source; questions route to SQL or semantic search.",
+      d: ["pdf_parser + pdf_pipeline; Gmail OAuth helper",
+          "Query router: numeric questions → LLM SQL agent (SELECT-only validator), others → pgvector similarity",
+          "Every row carries a unique source key: Gmail message id, or pdf:<file>:<hash of the row> — re-importing a file adds nothing",
+          "Data-quality and ingestion tests"],
+      f: "ingestion/pdf_parser.py, pipelines/pdf_pipeline.py, ai/query_router.py, ai/sql_validator.py, storage/models.py" },
+  ]},
+  { date: "2026-04-04", era: "Foundations", entries: [
+    { t: "Inbox watcher + Power BI views", areas: ["ingest", "tooling"],
+      s: "Drop a PDF in inbox/ and it imports itself; four reporting views.",
+      d: ["watchdog hot folder: processed → inbox/processed, failures → inbox/failed",
+          "v_monthly_spend, v_category_spend, v_top_merchants, v_monthly_income_vs_expense"],
+      f: "watcher.py, db/views.sql" },
+  ]},
+  { date: "2026-04-05", era: "Foundations", entries: [
+    { t: "Merchant mapping system", areas: ["categories", "tooling"],
+      s: "A priority-ordered mapping table replaces hard-coded keywords.",
+      d: ["merchant_mappings table + CSV seed; first match by priority wins",
+          "clean_merchant_name() (13 steps) and clean_vpa() shared by every parser",
+          "Data-quality CLI: quality, review, import, apply, clean-existing; Telegram mapping commands"],
+      f: "storage/repository.py, parsing/parse_utils.py, admin/manage_mappings.py, merchant_mappings.csv" },
+    { t: "Amex card parser (first version)", areas: ["ingest"],
+      s: "Plain-text Amex statements with year-boundary handling.", d: ["Later rewritten (Dec 28) to reconcile with the summary box"],
+      f: "ingestion/pdf_parser.py" },
+  ]},
+  { date: "2026-08-09", era: "Foundations", entries: [
+    { t: "SMS staging with cross-channel duplicate check", areas: ["ingest", "dedup", "dashboard"],
+      s: "Bank SMS are staged for approval and checked against rows already imported from other channels.",
+      d: ["sms_staging table; approve / reject from CLI",
+          "Same amount + bank + date ±1 day as an existing row → marked duplicate, not imported",
+          "First browser dashboard template; launch scripts; ROADMAP and SYSTEM_DESIGN docs"],
+      f: "ingestion/sms_parser.py, admin/manage_sms.py, db/migrations/002_sms_staging.sql" },
+  ]},
+  { date: "2026-12-26", era: "Statements at scale", entries: [
+    { t: "Card parsers validated against statement totals", areas: ["ingest", "dedup"],
+      s: "HDFC card (legacy, current, year-end) and Axis card parsers; every statement checked against its totals.",
+      d: ["Year-end statements keep repeated identical transactions (genuine repeats are not duplicates)",
+          "Password sidecars (.pdf.password), --no-embed import + embedding backfill, --skip-between"],
+      f: "ingestion/pdf_parser.py, pipelines/pdf_pipeline.py, admin/backfill_embeddings.py" },
+    { t: "Transfer category", areas: ["double", "categories"],
+      s: "Card bill payments and self transfers are money moved, not spending.",
+      d: ["Excluded from spend in views, SQL agent and Telegram totals",
+          "Card EMI conversion credit + principal instalments → Transfer; EMI interest / GST → finance charges"],
+      f: "merchant_mappings.csv, db/views.sql, ai/sql_agent.py" },
+    { t: "raw_merchant + mapping semantics", areas: ["categories"],
+      s: "Mappings match the statement's original name, so renaming can't trigger another mapping.",
+      d: ["=pattern exact match; short brand patterns must start a word; clean_name * keeps the name",
+          "apply uses the same first-match-by-priority as ingest (find_mapping)",
+          "Rules: IMPS fee rows; one-time small UPI payees → ride hailing"],
+      f: "db/migrations/004_raw_merchant.sql, normalization/categorizer.py, admin/apply_category_rules.py" },
+    { t: "Owners", areas: ["ingest", "dashboard"],
+      s: "Rows are tagged with the account holder printed on the statement.",
+      d: ["detect_owner() with OWNER_NAMES; ACCOUNT_OWNERS fallback", "Dashboard rebuilt as 3 pages with shared filters"],
+      f: "db/migrations/003_owner.sql, config.py, dashboard_api.py" },
+  ]},
+  { date: "2026-12-27", era: "Statements at scale", entries: [
+    { t: "Bank account parsers with running-balance checks", areas: ["ingest", "dedup"],
+      s: "SBI, HDFC savings (3 layouts), Axis savings and Citibank savings.",
+      d: ["Every row checked against the running balance; mismatches are logged and skipped",
+          "Citibank parsed by column position; shared payee extraction for UPI / IMPS / NEFT / RTGS"],
+      f: "ingestion/pdf_parser.py" },
+    { t: "Canonical taxonomy + merchant review", areas: ["categories"],
+      s: "One category list (Plaid PFC-based); free-form labels normalised at every entry point.",
+      d: ["~170 Indian brand / keyword mappings",
+          "Merchant review sheet: one row per merchant with nearest-neighbour (pgvector) and LLM suggestions",
+          "Personal mappings (own accounts, people) split into a gitignored file"],
+      f: "normalization/taxonomy.py, admin/build_merchant_review.py" },
+    { t: "Loans engine", areas: ["loans", "double", "cashflow"],
+      s: "EMIs split into principal (money moved) and interest (spending); disbursals are borrowing, not income.",
+      d: ["loans.csv config; SBI loan ledgers, Axis cumulative interest, HDFC certificates and prepayment letters",
+          "Flexi (interest-only) loans; loan rows locked from re-mapping"],
+      f: "admin/split_loan_emis.py, ingestion/loan_documents.py, db/migrations/005_loans.sql" },
+    { t: "Money in / money out framework", areas: ["cashflow", "double"],
+      s: "Every row lands in exactly one bucket; the statement reconciles to the table totals.",
+      d: ["In: income, borrowed, deposits back, redeemed, refunds. Out: spending, invested, principal, deposits paid, cash",
+          "Own-account and family transfers shown net; Income KPI = Income category only",
+          "Refundable deposits → Transfer / Security Deposit",
+          "Card bill paid for a month with no card statement → Card Spend / No Statement stand-in",
+          "Bank-name keyword on a credit → transfer, not income",
+          "Every import path re-runs the classification (post_ingest.reclassify)"],
+      f: "storage/cashflow.py, pipelines/post_ingest.py, admin/cashflow_report.py" },
+    { t: "OneCard parser", areas: ["ingest", "double"],
+      s: "Refunds as credits, EMI conversions skipped, fees and EMI interest kept; reconciles to the summary box.",
+      d: ["Identical same-day lines kept (occurrence-numbered source keys)"], f: "ingestion/pdf_parser.py" },
+    { t: "Dashboard: Income / Expenses / Net", areas: ["dashboard", "cashflow"],
+      s: "Multi-select filters, Sankey of money in → uses, recategorise from the Transactions table.",
+      d: ["Recategorise one transaction (override, survives re-imports) or every row of a merchant (exact mapping)"],
+      f: "templates/dashboard.html, dashboard_api.py, storage/overrides.py, db/migrations/006_category_overrides.sql" },
+  ]},
+  { date: "2026-12-28", era: "Accuracy pass", entries: [
+    { t: "Card bill payments matched to card statements", areas: ["double"],
+      s: "A bank debit whose exact amount arrives as a card payment within 3 days is a transfer, whatever the narration says.",
+      d: ["Catches bill payments made through apps and payment gateways",
+          "Card lines with a bank / gateway prefix are re-matched on the merchant part",
+          "Strict matching for cards where a second card shares the same payee"],
+      f: "admin/apply_category_rules.py (rules 5, 7, 8)" },
+    { t: "Amex parser rewrite", areas: ["ingest", "double", "dedup"],
+      s: "Every statement reconciles to New Debits / New Credits.",
+      d: ["Refunds (CR) and payments as credits; EMI principal, interest + GST, conversion credits named",
+          "Plan summaries skipped as information only; identical lines kept"], f: "ingestion/pdf_parser.py" },
+    { t: "Card vs bank", areas: ["dashboard"],
+      s: "How each payment was made: which card, or UPI / auto-debit / transfer / debit card / cash.",
+      d: ["Paid-by-card KPI, card vs bank by month, 'Paid with' filter"], f: "dashboard_api.py, templates/dashboard.html" },
+    { t: "Sortable tables", areas: ["dashboard"],
+      s: "Top merchants, payers and income credits sort server-side before the top-N cut.",
+      d: ["Fixed: a shared FastAPI Query() object bound to the first parameter name, silently ignoring later sort directions"],
+      f: "dashboard_api.py" },
+    { t: "Loan balances from the lender", areas: ["loans"],
+      s: "A balance read off the lender's app anchors the outstanding; flexi limits shown separately from re-draws.",
+      d: ["outstanding / outstanding_as_of columns in loans.csv"], f: "admin/split_loan_emis.py" },
+    { t: "Transaction rules from the dashboard", areas: ["categories", "dashboard"],
+      s: "Anyone can define a rule (person, bank, payment channel, amount, dates, words) that turns matching transactions into a category — from a Rules button.",
+      d: ["Live preview: how many transactions match, how many change label, how many are left to other rules",
+          "Only labels unlabelled transactions by default; first rule wins; a ✎ change always wins",
+          "Every change is recorded with the previous label, so pausing, editing or deleting a rule restores rows exactly",
+          "Start a rule from the current filters, or from a transaction (✎ → Make a rule…)",
+          "Stored in the database and mirrored to user_rules.json (gitignored); user_rules.example.json ships with the package",
+          "The household-specific ride rule moved out of code into a user rule — same 1,098 rows before and after",
+          "Payment channel fix: 'ach' must be a word, so UPI payees like SACHIN aren't read as auto-debits"],
+      f: "storage/user_rules.py, storage/channels.py, dashboard_api.py (/rules), templates/dashboard.html, db/migrations/007_user_rules.sql" },
+    { t: "UPI AutoPay merchants + ride rule per account", areas: ["categories", "double"],
+      s: "AutoPay mandates take the merchant after AUTOPAY (they were hidden as transfers); small UPI payees on chosen accounts → ride hailing.",
+      d: ["RIDE_ANY_PAYEE config; AutoPay never treated as a ride", "Admin scripts print UTF-8 on Windows consoles"],
+      f: "ingestion/pdf_parser.py, admin/apply_category_rules.py" },
+  ]},
+];
+
+// ── Features (what ships) ────────────────────────────────────────────────────
+// status: default decision; flag: what has to change before it can be public
+const FEATURES = [
+  { g: "categories", items: [
+    { id: "taxonomy", n: "Canonical taxonomy", w: "One category list; free-form labels normalised at import, ingest and apply.", since: "2026-12-27" },
+    { id: "mappings", n: "Priority merchant mappings (CSV + table)", w: "Exact, substring and word-start matching on the original statement name; first match by priority.", since: "2026-04-05" },
+    { id: "personal-map", n: "Personal mappings file", w: "Own accounts and people kept out of the shared mappings.", since: "2026-12-27", flag: "Ship an empty example file" },
+    { id: "review", n: "Merchant review sheet (kNN + LLM suggestions)", w: "Fast way to label the long tail of merchants.", since: "2026-12-27" },
+    { id: "rules", n: "Category rules (IMPS, interest, card MCC, gateway prefix)", w: "Generic fixes that mappings can't express.", since: "2026-12-26" },
+    { id: "user-rules", n: "Transaction rules (Rules button)", w: "Define conditions → category from the dashboard, with live preview; reversible; stored as user_rules.json.", since: "2026-12-28" },
+    { id: "ride-rule", n: "Built-in one-time UPI payee → ride hailing rule", w: "Heuristic; the account-specific version is now a user rule.", since: "2026-12-26", status: "review", flag: "Off by default, or ship only as an example user rule" },
+    { id: "overrides", n: "Edit labels in the transactions table (✎)", w: "Change one transaction or every transaction from a merchant; one-row changes survive re-imports and win over rules.", since: "2026-12-27" },
+  ]},
+  { g: "dedup", items: [
+    { id: "source-key", n: "Unique source key per row", w: "Gmail message id or PDF row hash; re-importing a statement adds nothing.", since: "2026-04-02" },
+    { id: "occurrence", n: "Genuine repeats kept", w: "Identical lines on one statement get numbered keys instead of being merged.", since: "2026-12-26" },
+    { id: "sms-dedup", n: "Cross-channel duplicate check", w: "An SMS matching an imported row (amount, bank, date ±1 day) is marked duplicate.", since: "2026-08-09" },
+    { id: "reconcile-parsers", n: "Parsers reconcile to the statement", w: "Running balance (bank) or summary box (card) checked on every import.", since: "2026-12-26" },
+    { id: "idempotent", n: "Idempotent reclassification", w: "Loan splits merge back and re-derive; rules can run any number of times.", since: "2026-12-27" },
+  ]},
+  { g: "double", items: [
+    { id: "transfer", n: "Transfer category", w: "Card bills, self transfers and investments are money moved, not spending.", since: "2026-12-26" },
+    { id: "repay-match", n: "Bank debit ↔ card payment matching", w: "Bill payments through apps and gateways recognised by amount and date.", since: "2026-12-28" },
+    { id: "card-standin", n: "Card spend stand-in", w: "A bill paid for a card with no statement counts once, as spending, until the statement arrives.", since: "2026-12-27" },
+    { id: "emi", n: "Card EMI handling", w: "Purchase counted once; conversion credit and principal instalments are transfers; interest is spending.", since: "2026-12-26" },
+    { id: "loan-split", n: "Loan EMI split", w: "Principal is money moved, interest is spending, disbursals are borrowing.", since: "2026-12-27" },
+    { id: "refunds", n: "Refunds as credits", w: "Card refunds and reversals reduce spending instead of adding to it.", since: "2026-12-27" },
+  ]},
+  { g: "cashflow", items: [
+    { id: "flows", n: "Money in / money out buckets", w: "Every row in exactly one bucket; transfers between own accounts shown net.", since: "2026-12-27" },
+    { id: "reconcile", n: "Reconciliation + needs-attention list", w: "Buckets must add up to the table totals; suspicious rows surfaced.", since: "2026-12-27" },
+    { id: "post-ingest", n: "Reclassify after every import", w: "PDF, watcher, upload, Gmail and SMS all end in the same classification pass.", since: "2026-12-27" },
+    { id: "cf-report", n: "Cash-flow report + v_flows view", w: "Per-year statement from the command line or SQL.", since: "2026-12-27" },
+  ]},
+  { g: "ingest", items: [
+    { id: "pdf", n: "PDF statement parsers", w: "HDFC, SBI, Axis, Citibank savings; HDFC, Axis, Amex, OneCard cards.", since: "2026-04-02" },
+    { id: "gmail", n: "Gmail alert ingestion", w: "Near-real-time rows between statements.", since: "2026-02-21" },
+    { id: "sms", n: "SMS staging", w: "Approve / reject before rows enter the books.", since: "2026-08-09" },
+    { id: "watcher", n: "Inbox watcher + upload endpoint", w: "Drop a PDF or upload it from the dashboard.", since: "2026-04-04" },
+    { id: "owners", n: "Owner detection", w: "Household members tracked separately.", since: "2026-12-26", flag: "Move names to .env / config example" },
+  ]},
+  { g: "loans", items: [
+    { id: "loans", n: "Loans engine", w: "Outstanding, principal and interest per loan from lender documents.", since: "2026-12-27", flag: "Document loans.csv with an example file" },
+    { id: "loan-anchor", n: "Balance anchors and flexi limits", w: "Lender-reported balance overrides estimates.", since: "2026-12-28" },
+  ]},
+  { g: "dashboard", items: [
+    { id: "dash", n: "Four-page dashboard", w: "Income, Expenses, Net & cash flow (Sankey), Transactions.", since: "2026-12-27" },
+    { id: "paid-via", n: "Card vs bank view", w: "Which card or bank channel paid for what.", since: "2026-12-28" },
+    { id: "tx-sort", n: "Sort transactions by value (and any column)", w: "Amount, date, merchant, category, account, person — server-side across all pages; sortable merchant, payer and income tables too.", since: "2026-12-26" },
+    { id: "powerbi", n: "Power BI views", w: "Superseded by the dashboard and v_flows.", since: "2026-04-04", status: "review" },
+  ]},
+  { g: "query", items: [
+    { id: "sql-agent", n: "Natural-language SQL agent", w: "SELECT-only validator in front of the LLM.", since: "2026-04-02" },
+    { id: "semantic", n: "Semantic search", w: "pgvector similarity over embeddings.", since: "2026-04-02" },
+    { id: "telegram", n: "Telegram bot", w: "Keyword-based answers, not AI-routed.", since: "2026-03-28", status: "review", flag: "Route through the query router or drop" },
+  ]},
+  { g: "tooling", items: [
+    { id: "migrations", n: "Numbered SQL migrations", w: "001–007.", since: "2026-04-05", flag: "Fold into init.sql for new installs" },
+    { id: "admin-cli", n: "Admin CLIs", w: "Mappings, SMS, resets, backfills.", since: "2026-04-05" },
+    { id: "debug-scripts", n: "One-off debug scripts", w: "clean_bad_rows, debug_pdf_headers.", since: "2026-04-02", status: "drop" },
+    { id: "tests", n: "Test scripts", w: "Run one by one, no runner, need a live database.", since: "2026-04-02", status: "review", flag: "Move to pytest with anonymised fixture statements" },
+  ]},
+];
+
+const PREP = [
+  { id: "secrets", t: "Secrets stay out of git", d: ".env, credentials.json and the Gmail token (token.pkl; token.json too) are gitignored.", ok: true },
+  { id: "personal", t: "Personal data files gitignored", d: "Statements, passwords, personal mappings, overrides, loans config, review sheets.", ok: true },
+  { id: "mapcsv", t: "Audit merchant_mappings.csv", d: "Keep brands and generic keywords; move anything that names a person or account to the personal file." },
+  { id: "config", t: "Household-specific settings to config", d: "Owner names and card payment payees → .env.example / config defaults. (The per-account ride rule is already a user rule.)" },
+  { id: "examples", t: "Example files", d: "loans.example.csv, personal_mappings.example.csv, sample category_overrides. user_rules.example.json is done." },
+  { id: "fixtures", t: "Anonymised sample statements", d: "One per supported bank layout, for tests and demos." },
+  { id: "pytest", t: "Test runner", d: "pytest suite covering parsers (reconcile), rules and the cash-flow reconciliation." },
+  { id: "schema", t: "Single schema for new installs", d: "init.sql includes migrations 001–007; migrations kept for upgrades." },
+  { id: "docs", t: "README + architecture docs", d: "Install, supported banks, the money-in / money-out model, how double counting is avoided." },
+  { id: "license", t: "License and contribution guide" },
+  { id: "commit", t: "Commit the uncommitted work", d: "Everything since the last commit (2026-12-26) is still in the working tree." },
+];
+
+// ── Saved state (per browser; the page works without it) ─────────────────────
+const KEY = "expense-changelog-v1";
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { saved = {}; }
+saved.status ||= {}; saved.notes ||= {}; saved.prep ||= {};
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = iso => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const tag = a => `<span class="tag"><span class="dot" style="background:${areaColor(a)}"></span>${esc(AREAS[a].label)}</span>`;
+
+// ── Pillars ──────────────────────────────────────────────────────────────────
+$("pillars").innerHTML = Object.entries(AREAS).filter(([, a]) => a.core).map(([k, a]) => {
+  const n = DAYS.flatMap(d => d.entries).filter(e => e.areas.includes(k)).length;
+  return `<button class="pillar" type="button" data-area="${k}">
+    <b><span class="dot" style="background:${areaColor(k)}"></span>${esc(a.label)}</b>
+    <span>${esc(a.blurb)} · ${n} change${n === 1 ? "" : "s"}</span></button>`;
+}).join("");
+
+// ── Timeline render ──────────────────────────────────────────────────────────
+const active = new Set();
+$("area-chips").innerHTML = Object.entries(AREAS).map(([k, a]) =>
+  `<button class="chip" type="button" data-area="${k}" aria-pressed="false"><span class="dot" style="background:${areaColor(k)}"></span>${esc(a.label)}</button>`
+).join("") + `<button class="chip" type="button" id="clear-areas">Clear</button>`;
+
+function renderTimeline() {
+  const q = $("q").value.trim().toLowerCase();
+  let shown = 0, total = 0;
+  const html = [...DAYS].reverse().map(day => {
+    const items = day.entries.filter(e => {
+      total++;
+      const hay = [e.t, e.s, ...(e.d || []), e.f || ""].join(" ").toLowerCase();
+      return (!active.size || e.areas.some(a => active.has(a))) && (!q || hay.includes(q));
+    });
+    shown += items.length;
+    if (!items.length) return "";
+    return `<div class="day"><span class="marker"></span>
+      <h2>${fmt(day.date)} <small>${items.length} change${items.length === 1 ? "" : "s"}</small></h2>
+      <div class="era">${esc(day.era)}</div>
+      ${items.map(e => `<div class="entry${expanded ? " open" : ""}">
+        <button type="button" aria-expanded="${expanded}"><span class="chev">▸</span><span>
+          <div class="title">${esc(e.t)}</div><div class="sum">${esc(e.s)}</div>
+          <div class="tags">${e.areas.map(tag).join("")}</div></span></button>
+        <div class="detail">${e.d && e.d.length ? `<ul>${e.d.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+          ${e.f ? `<div class="files">${esc(e.f)}</div>` : ""}</div></div>`).join("")}
+    </div>`;
+  }).join("");
+  $("timeline").innerHTML = html || `<p class="empty">No changes match. Clear the filters or the search.</p>`;
+  $("tl-count").textContent = `${shown} of ${total} changes` + (active.size ? ` · ${[...active].map(a => AREAS[a].label).join(", ")}` : "");
+  for (const c of document.querySelectorAll("#area-chips .chip[data-area]")) c.setAttribute("aria-pressed", active.has(c.dataset.area));
+}
+let expanded = false;
+
+$("timeline").addEventListener("click", e => {
+  const b = e.target.closest(".entry > button");
+  if (!b) return;
+  const en = b.parentElement; en.classList.toggle("open");
+  b.setAttribute("aria-expanded", en.classList.contains("open"));
+});
+$("area-chips").addEventListener("click", e => {
+  const c = e.target.closest(".chip"); if (!c) return;
+  if (c.id === "clear-areas") active.clear();
+  else active.has(c.dataset.area) ? active.delete(c.dataset.area) : active.add(c.dataset.area);
+  renderTimeline();
+});
+$("pillars").addEventListener("click", e => {
+  const p = e.target.closest(".pillar"); if (!p) return;
+  active.clear(); active.add(p.dataset.area); showTab("timeline"); renderTimeline();
+});
+$("q").addEventListener("input", renderTimeline);
+$("expand").addEventListener("click", () => {
+  expanded = !expanded; $("expand").textContent = expanded ? "Collapse all" : "Expand all"; renderTimeline();
+});
+
+// ── Features render ──────────────────────────────────────────────────────────
+const statusOf = f => saved.status[f.id] || f.status || "keep";
+function renderFeatures() {
+  $("features").innerHTML = FEATURES.map(grp => {
+    const a = AREAS[grp.g];
+    return `<div class="group"><h3><span class="dot" style="background:${areaColor(grp.g)}"></span>${esc(a.label)}</h3>
+      ${a.blurb ? `<p>${esc(a.blurb)}</p>` : ""}
+      ${grp.items.map(f => { const st = statusOf(f); return `
+        <div class="feat" data-status="${st}" data-id="${f.id}">
+          <div><div class="name">${esc(f.n)}</div><div class="why">${esc(f.w)}</div>
+            ${f.flag ? `<span class="flag">Before release: ${esc(f.flag)}</span>` : ""}
+            <div class="meta">Since <a data-date="${f.since}">${fmt(f.since)}</a></div></div>
+          <div class="seg" role="group" aria-label="Decision for ${esc(f.n)}">
+            ${["keep", "review", "drop"].map(v => `<button type="button" data-v="${v}" aria-pressed="${st === v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}
+          </div>
+          <textarea rows="1" placeholder="Note (optional)" aria-label="Note for ${esc(f.n)}">${esc(saved.notes[f.id] || "")}</textarea>
+        </div>`; }).join("")}</div>`;
+  }).join("");
+  updateCounts();
+}
+function updateCounts() {
+  const all = FEATURES.flatMap(g => g.items), c = { keep: 0, review: 0, drop: 0 };
+  all.forEach(f => c[statusOf(f)]++);
+  $("n-keep").textContent = `${c.keep} keep`; $("n-review").textContent = `${c.review} review`; $("n-drop").textContent = `${c.drop} drop`;
+}
+$("features").addEventListener("click", e => {
+  const b = e.target.closest(".seg button");
+  if (b) {
+    const card = b.closest(".feat"); saved.status[card.dataset.id] = b.dataset.v; persist();
+    card.dataset.status = b.dataset.v;
+    for (const x of card.querySelectorAll(".seg button")) x.setAttribute("aria-pressed", x === b);
+    updateCounts();
+  }
+  const a = e.target.closest("a[data-date]");
+  if (a) { active.clear(); $("q").value = ""; showTab("timeline"); renderTimeline();
+           const day = [...document.querySelectorAll(".day h2")].find(h => h.textContent.startsWith(fmt(a.dataset.date)));
+           day && day.scrollIntoView({ behavior: "smooth", block: "start" }); }
+});
+$("features").addEventListener("input", e => {
+  if (e.target.tagName !== "TEXTAREA") return;
+  saved.notes[e.target.closest(".feat").dataset.id] = e.target.value; persist();
+});
+$("reset-feat").addEventListener("click", () => {
+  if (!confirm("Clear all Keep / Review / Drop choices and notes?")) return;
+  saved.status = {}; saved.notes = {}; persist(); renderFeatures();
+});
+
+// ── Prep render ──────────────────────────────────────────────────────────────
+function renderPrep() {
+  const done = p => saved.prep[p.id] ?? !!p.ok;
+  $("prep").innerHTML = PREP.map(p => `<label class="prep-item${done(p) ? " done" : ""}">
+    <input type="checkbox" data-id="${p.id}"${done(p) ? " checked" : ""}>
+    <span><span class="pt">${esc(p.t)}</span>${p.ok ? `<span class="state ok">already in place</span>` : ""}
+      ${p.d ? `<div class="pd">${esc(p.d)}</div>` : ""}</span></label>`).join("");
+  const n = PREP.filter(done).length;
+  $("prep-count").textContent = `${n} of ${PREP.length} done. Tick items off as they're finished; progress is saved in this browser.`;
+}
+$("prep").addEventListener("change", e => { saved.prep[e.target.dataset.id] = e.target.checked; persist(); renderPrep(); });
+
+// ── Export ───────────────────────────────────────────────────────────────────
+function exportMarkdown() {
+  const L = [], today = new Date().toISOString().slice(0, 10);
+  L.push("# Expense Assistant: final feature document", "", `_Generated ${today} from docs/changelog.html._`, "");
+  for (const [st, head] of [["keep", "Kept features"], ["review", "Needs a decision"], ["drop", "Dropped"]]) {
+    const groups = FEATURES.map(g => ({ g, items: g.items.filter(f => statusOf(f) === st) })).filter(x => x.items.length);
+    if (!groups.length) continue;
+    L.push(`## ${head}`, "");
+    for (const { g, items } of groups) {
+      L.push(`### ${AREAS[g.g].label}`, "");
+      for (const f of items) {
+        L.push(`- **${f.n}** — ${f.w} _(since ${f.since})_`);
+        if (f.flag && st !== "drop") L.push(`  - Before release: ${f.flag}`);
+        if (saved.notes[f.id]) L.push(`  - Note: ${saved.notes[f.id].replace(/\n/g, " ")}`);
+      }
+      L.push("");
+    }
+  }
+  L.push("## Release prep", "");
+  for (const p of PREP) L.push(`- [${(saved.prep[p.id] ?? !!p.ok) ? "x" : " "}] ${p.t}${p.d ? ` — ${p.d}` : ""}`);
+  L.push("", "## Timeline", "");
+  for (const d of DAYS) for (const e of d.entries) L.push(`- ${d.date} — **${e.t}**: ${e.s}`);
+  return L.join("\n");
+}
+$("export").addEventListener("click", () => { $("md").value = exportMarkdown(); $("dlg").showModal(); });
+$("close").addEventListener("click", () => $("dlg").close());
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("md").value); $("copy").textContent = "Copied"; }
+  catch { $("md").select(); document.execCommand("copy"); $("copy").textContent = "Copied"; }
+  setTimeout(() => $("copy").textContent = "Copy", 1500);
+});
+$("download").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([$("md").value], { type: "text/markdown" }));
+  a.download = "FEATURES.md"; a.click(); URL.revokeObjectURL(a.href);
+});
+
+// ── Tabs + theme ─────────────────────────────────────────────────────────────
+function showTab(name) {
+  for (const t of document.querySelectorAll('[role="tab"]')) {
+    const on = t.id === `tab-${name}`;
+    t.setAttribute("aria-selected", on); $(t.getAttribute("aria-controls")).hidden = !on;
+  }
+  try { localStorage.setItem(KEY + "-tab", name); } catch {}
+}
+document.querySelector("nav.tabs").addEventListener("click", e => {
+  const t = e.target.closest('[role="tab"]'); if (t) showTab(t.id.slice(4));
+});
+$("theme").addEventListener("click", () => {
+  const dark = document.documentElement.dataset.theme
+    ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.dataset.theme = dark ? "light" : "dark";
+});
+
+renderTimeline(); renderFeatures(); renderPrep();
+try { const t = localStorage.getItem(KEY + "-tab"); if (t) showTab(t); } catch {}
+</script>
+</body>
+</html>

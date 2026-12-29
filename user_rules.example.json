@@ -1,0 +1,38 @@
+{
+  "_comment": "Example transaction rules. Copy to user_rules.json (gitignored) or create rules from the dashboard's Rules button. Conditions all have to hold; empty lists mean 'any'. amount_max is 'less than'. only_unlabelled leaves rows that a mapping or built-in rule already labelled alone.",
+  "rules": [
+    {
+      "name": "Small UPI payments to people are auto / cab rides",
+      "enabled": true,
+      "conditions": {
+        "txn_type": "debit",
+        "owners": [],
+        "banks": ["HDFC"],
+        "paid_via": ["UPI"],
+        "amount_min": null,
+        "amount_max": 500,
+        "date_from": "2024-01-01",
+        "date_to": null,
+        "contains": [],
+        "excludes": [],
+        "only_unlabelled": true
+      },
+      "category": "Transport",
+      "sub_category": "Ride Hailing",
+      "merchant_name": "Auto / cab ride"
+    },
+    {
+      "name": "Society maintenance by any channel",
+      "enabled": true,
+      "conditions": {
+        "txn_type": "debit",
+        "contains": ["maintenance", "society"],
+        "excludes": ["car", "vehicle"],
+        "only_unlabelled": true
+      },
+      "category": "Housing",
+      "sub_category": "Maintenance",
+      "merchant_name": null
+    }
+  ]
+}

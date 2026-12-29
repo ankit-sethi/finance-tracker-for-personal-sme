@@ -1,0 +1,1683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-sankey@0.12.1/dist/chartjs-chart-sankey.min.js"></script>
+  <style>
+    /* ── Tokens (light) — chart series follow the validated categorical order ── */
+    :root {
+      color-scheme: light;
+      --bg:             #f3f3f1;
+      --surface-1:      #fcfcfb;
+      --surface-2:      #f0efec;
+      --border:         #e2e1dc;
+      --grid:           #ecebe7;
+      --text-primary:   #0b0b0b;
+      --text-secondary: #52514e;
+      --text-muted:     #7a7975;
+      --header-bg:      #1a1a2e;
+      --header-text:    #ffffff;
+      --accent:         #2a78d6;
+      --accent-text:    #ffffff;
+      --upload:         #1a7f5a;
+      --positive:       #0a7d0a;
+      --negative:       #c0392b;
+      --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a;
+      --series-4: #eda100; --series-5: #e87ba4; --series-6: #008300;
+      --series-other:   #a3a29c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:where(:not([data-theme="light"])) {
+        color-scheme: dark;
+        --bg:             #121211;
+        --surface-1:      #1a1a19;
+        --surface-2:      #252523;
+        --border:         #33332f;
+        --grid:           #2a2a27;
+        --text-primary:   #f0efec;
+        --text-secondary: #c3c2b7;
+        --text-muted:     #94938a;
+        --header-bg:      #0d0d16;
+        --accent:         #3987e5;
+        --upload:         #199e70;
+        --positive:       #4cc44c;
+        --negative:       #e66767;
+        --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70;
+        --series-4: #c98500; --series-5: #d55181; --series-6: #008300;
+        --series-other:   #6b6a64;
+      }
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #121211; --surface-1: #1a1a19; --surface-2: #252523; --border: #33332f; --grid: #2a2a27;
+      --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #94938a; --header-bg: #0d0d16;
+      --accent: #3987e5; --upload: #199e70; --positive: #4cc44c; --negative: #e66767;
+      --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70;
+      --series-4: #c98500; --series-5: #d55181; --series-6: #008300; --series-other: #6b6a64;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* ── Header (title + import controls) ─────────────────────────────────── */
+    header {
+      background: var(--header-bg);
+      color: var(--header-text);
+      padding: 14px 32px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap;
+    }
+    header h1 { font-size: 1.2rem; font-weight: 600; letter-spacing: 0.3px; }
+    header .muted { font-size: 0.78rem; opacity: 0.65; }
+    .header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .hbtn {
+      background: var(--accent); color: var(--accent-text); border: none; border-radius: 6px;
+      padding: 7px 14px; font-size: 0.82rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .hbtn:hover:not(:disabled) { filter: brightness(1.1); }
+    .hbtn:disabled { opacity: 0.55; cursor: not-allowed; }
+    #upload-btn { background: var(--upload); }
+    #pdf-password {
+      background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.25); border-radius: 6px;
+      color: #fff; padding: 6px 10px; font-size: 0.78rem; width: 170px;
+    }
+    #pdf-password::placeholder { color: rgba(255,255,255,0.45); }
+    #ingest-status { font-size: 0.78rem; max-width: 320px; }
+    #ingest-status.ok    { color: #90be6d; }
+    #ingest-status.warn  { color: #f8961e; }
+    #ingest-status.error { color: #ff6b9a; }
+    #ingest-detail {
+      display: none; background: #111827; color: #e5e7eb; border-radius: 8px;
+      padding: 14px 20px; margin: 8px 32px 0; font-size: 0.78rem; line-height: 1.7;
+    }
+    #ingest-detail table { width: 100%; border-collapse: collapse; }
+    #ingest-detail td { padding: 3px 8px; vertical-align: top; }
+    #ingest-detail td:first-child { white-space: nowrap; color: #aaa; }
+    #ingest-detail .ok-row  td:nth-child(2) { color: #90be6d; }
+    #ingest-detail .err-row td:nth-child(2) { color: #ff6b9a; }
+    #ingest-detail .resolution { color: #f8961e; font-size: 0.74rem; padding-left: 8px; }
+
+    /* ── Page tabs ───────────────────────────────────────────────────────── */
+    nav.tabs {
+      display: flex; gap: 4px; padding: 0 32px; background: var(--surface-1);
+      border-bottom: 1px solid var(--border); overflow-x: auto;
+    }
+    nav.tabs a {
+      padding: 13px 16px 11px; font-size: 0.88rem; font-weight: 600; color: var(--text-secondary);
+      text-decoration: none; border-bottom: 3px solid transparent; white-space: nowrap;
+    }
+    nav.tabs a:hover { color: var(--text-primary); }
+    nav.tabs a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+
+    /* ── Filter bar — one row above the charts, shared by every page ─────── */
+    .filters {
+      display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end;
+      padding: 14px 32px; background: var(--surface-1); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 5;
+    }
+    .filters label, .filters .field {
+      display: flex; flex-direction: column; gap: 4px;
+      font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted);
+    }
+    .filters input, .filters select, .ms-btn {
+      font: inherit; font-size: 0.84rem; text-transform: none; letter-spacing: 0;
+      color: var(--text-primary); background: var(--surface-1);
+      border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; min-height: 34px;
+    }
+    .filters input[type="search"] { width: 190px; }
+    .filters .check {
+      flex-direction: row; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0;
+      font-size: 0.84rem; color: var(--text-secondary); min-height: 34px;
+    }
+    .filters .check input { min-height: auto; }
+    .link-btn {
+      background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-secondary);
+      font-size: 0.82rem; padding: 7px 12px; cursor: pointer; min-height: 34px;
+    }
+    .link-btn:hover { color: var(--text-primary); border-color: var(--text-muted); }
+    #active-filters { font-size: 0.78rem; color: var(--text-muted); padding: 8px 32px 0; min-height: 1.4em; }
+
+    /* Multi-select: a button that opens a checkbox list. No selection = everything. */
+    .ms { position: relative; }
+    .ms-btn {
+      min-width: 140px; max-width: 220px; text-align: left; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .ms-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ms-btn::after { content: "▾"; color: var(--text-muted); font-size: 0.75rem; }
+    .ms-btn.has-value { border-color: var(--accent); }
+    .ms-pop {
+      position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 200px; max-width: 280px;
+      background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.14); padding: 6px; text-transform: none; letter-spacing: 0;
+    }
+    .ms-pop[hidden] { display: none; }
+    .ms-actions { display: flex; gap: 6px; padding: 4px 4px 8px; border-bottom: 1px solid var(--grid); margin-bottom: 4px; }
+    .ms-actions button { background: none; border: none; color: var(--accent); font: inherit; font-size: 0.78rem; cursor: pointer; padding: 2px 4px; }
+    .ms-list { max-height: 280px; overflow-y: auto; }
+    .ms-list label {
+      flex-direction: row; align-items: center; gap: 8px; padding: 6px 6px; border-radius: 5px; cursor: pointer;
+      font-size: 0.84rem; text-transform: none; letter-spacing: 0; color: var(--text-primary);
+    }
+    .ms-list label:hover { background: var(--surface-2); }
+    .ms-list input { min-height: auto; }
+
+    /* ── Layout ──────────────────────────────────────────────────────────── */
+    main { padding: 18px 32px 40px; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 18px; }
+    .kpi { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+    .kpi .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); margin-bottom: 6px; }
+    .kpi .value { font-size: 1.5rem; font-weight: 700; }
+    .kpi .sub   { font-size: 0.78rem; color: var(--text-muted); margin-top: 3px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 18px; }
+    .grid .wide { grid-column: 1 / -1; }
+    .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px 20px; min-width: 0; }
+    .card h2 { font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .card .hint { font-size: 0.76rem; color: var(--text-muted); margin-bottom: 12px; }
+    .chart-box { position: relative; height: 300px; }
+    .chart-box.tall { height: 380px; }
+    .sankey-scroll { overflow-x: auto; }
+    .sankey-box { position: relative; height: 520px; min-width: 760px; }
+    .empty { color: var(--text-muted); font-size: 0.86rem; padding: 24px 0; text-align: center; }
+    .flow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
+    .flow-total td { font-weight: 700; border-top: 2px solid var(--border); }
+    .flow-net { margin-top: 14px; font-size: 1rem; color: var(--text-secondary); }
+    .sub-h { margin: 22px 0 4px; font-size: 0.9rem; }
+    .table-scroll { overflow-x: auto; }
+    .table-scroll.limit { max-height: 440px; overflow-y: auto; }
+    #table-flow-years th, #table-flow-years td { white-space: nowrap; font-size: 0.8rem; }
+    .nowrap { white-space: nowrap; }
+    .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: baseline; }
+
+    /* ── Tables ──────────────────────────────────────────────────────────── */
+    .table-wrap { overflow-x: auto; }
+    table.data { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    table.data th {
+      text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px;
+      color: var(--text-muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--border);
+      white-space: nowrap; background: var(--surface-1); position: sticky; top: 0;
+    }
+    table.data td { padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+    table.data td.r, table.data th.r { text-align: right; }
+    table.data tbody tr:hover { background: var(--surface-2); }
+    table.data th.sortable { cursor: pointer; user-select: none; }
+    table.data th.sortable:hover { color: var(--text-primary); }
+    table.data th[aria-sort="ascending"]::after  { content: " ▲"; }
+    table.data th[aria-sort="descending"]::after { content: " ▼"; }
+    .merchant-link { color: var(--accent); cursor: pointer; background: none; border: none; font: inherit; text-align: left; padding: 0; }
+    .merchant-link:hover { text-decoration: underline; }
+    .sub { color: var(--text-muted); font-size: 0.76rem; }
+    .amt-debit  { color: var(--text-primary); }
+    .amt-credit { color: var(--positive); }
+    .amt-neg    { color: var(--negative); }
+    .pill {
+      display: inline-block; font-size: 0.7rem; padding: 1px 7px; border-radius: 10px;
+      border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap;
+    }
+    .tx-summary { display: flex; gap: 22px; flex-wrap: wrap; font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 12px; }
+    .tx-summary b { color: var(--text-primary); }
+    .pager { display: flex; align-items: center; gap: 10px; justify-content: flex-end; margin-top: 12px; font-size: 0.84rem; color: var(--text-secondary); flex-wrap: wrap; }
+    .pager select { font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); }
+
+    /* ── Recategorise dialog ─────────────────────────────────────────────── */
+    .edit-btn {
+      background: none; border: 1px solid transparent; border-radius: 5px; color: var(--text-muted);
+      cursor: pointer; font-size: 0.8rem; padding: 1px 6px; margin-left: 4px;
+    }
+    tr:hover .edit-btn, .edit-btn:focus-visible { border-color: var(--border); color: var(--accent); }
+    .lock { color: var(--text-muted); font-size: 0.75rem; margin-left: 4px; cursor: help; }
+    dialog#recat {
+      border: 1px solid var(--border); border-radius: 12px; padding: 22px 24px; width: min(460px, calc(100vw - 32px));
+      margin: auto; background: var(--surface-1); color: var(--text-primary); box-shadow: 0 16px 48px rgba(0,0,0,0.25);
+    }
+    dialog#recat::backdrop { background: rgba(0,0,0,0.35); }
+    dialog#recat h3 { font-size: 1rem; margin-bottom: 4px; }
+    dialog#recat .what { font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 16px; line-height: 1.5; }
+    dialog#recat label.f { display: flex; flex-direction: column; gap: 4px; font-size: 0.7rem; text-transform: uppercase;
+      letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 12px; }
+    dialog#recat select { font: inherit; font-size: 0.88rem; color: var(--text-primary); background: var(--surface-1);
+      border: 1px solid var(--border); border-radius: 6px; padding: 7px 8px; text-transform: none; letter-spacing: 0; }
+    dialog#recat fieldset { border: none; margin: 4px 0 16px; display: flex; flex-direction: column; gap: 10px; }
+    dialog#recat fieldset label { display: flex; gap: 8px; align-items: flex-start; font-size: 0.86rem; cursor: pointer; }
+    dialog#recat fieldset .sub { display: block; }
+    dialog#recat .actions { display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+    dialog#recat .actions .spacer { flex: 1; }
+    dialog#recat .err { color: var(--negative); font-size: 0.82rem; margin-bottom: 10px; display: none; }
+    dialog.modal {
+      border: 1px solid var(--border); border-radius: 12px; padding: 22px 24px; width: min(780px, calc(100vw - 32px));
+      max-height: calc(100vh - 32px); margin: auto; background: var(--surface-1); color: var(--text-primary);
+      box-shadow: 0 16px 48px rgba(0,0,0,0.25);
+    }
+    dialog.modal::backdrop { background: rgba(0,0,0,0.35); }
+    dialog.modal h3 { font-size: 1rem; margin-bottom: 4px; }
+    dialog.modal .what { font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 14px; line-height: 1.5; }
+    dialog.modal .err { color: var(--negative); font-size: 0.82rem; margin-bottom: 10px; display: none; }
+    dialog.modal .actions { display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+    dialog.modal .actions .spacer { flex: 1; }
+    .rule-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+    .rule-grid .full { grid-column: 1 / -1; }
+    .rf { display: flex; flex-direction: column; gap: 5px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
+    .rf input:not([type="checkbox"]), .rf select { font: inherit; font-size: 0.88rem; color: var(--text-primary); background: var(--surface-1);
+      border: 1px solid var(--border); border-radius: 6px; padding: 7px 8px; text-transform: none; letter-spacing: 0; min-width: 0; }
+    .rf .any { text-transform: none; letter-spacing: 0; }
+    .checks { display: flex; flex-wrap: wrap; gap: 6px; text-transform: none; letter-spacing: 0; }
+    .checks label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--text-primary);
+      border: 1px solid var(--border); border-radius: 999px; padding: 4px 11px; cursor: pointer; }
+    .checks label:has(input:checked) { border-color: var(--accent); background: var(--surface-2); }
+    .checks input { margin: 0; }
+    .check-row { display: flex; gap: 8px; align-items: flex-start; font-size: 0.86rem; cursor: pointer; }
+    .check-row .sub { display: block; }
+    .rule-sec { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-secondary); font-weight: 600;
+      margin: 18px 0 10px; border-top: 1px solid var(--grid); padding-top: 14px; }
+    .rule-preview { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; font-size: 0.84rem; margin-top: 16px; min-height: 2.6em; }
+    .rule-preview table { width: 100%; font-size: 0.78rem; margin-top: 8px; border-collapse: collapse; }
+    .rule-preview td { padding: 4px 6px; border-top: 1px solid var(--grid); vertical-align: top; }
+    .rules-list td { vertical-align: top; }
+    .tx-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-start; }
+    .tx-head .tx-summary { flex: 1 1 auto; }
+    .tx-head .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .rule-note { font-size: 0.8rem; color: var(--text-secondary); margin: -8px 0 14px; }
+    @media (max-width: 700px) { .rule-grid { grid-template-columns: minmax(0, 1fr); } dialog.modal { padding: 18px 16px; } }
+    .primary-btn { background: var(--accent); color: var(--accent-text); border: none; border-radius: 6px; padding: 8px 16px;
+      font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+    .primary-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text-primary); color: var(--surface-1);
+      padding: 10px 16px; border-radius: 8px; font-size: 0.86rem; z-index: 50; display: none; max-width: calc(100vw - 32px); }
+
+    .error-banner { background: var(--surface-2); border-left: 3px solid var(--negative); padding: 10px 14px; margin-bottom: 14px; font-size: 0.86rem; display: none; }
+
+    @media (max-width: 700px) {
+      header, nav.tabs, .filters { padding-left: 16px; padding-right: 16px; }
+      main { padding: 14px 16px 32px; }
+      #active-filters { padding-left: 16px; padding-right: 16px; }
+      .grid { grid-template-columns: minmax(0, 1fr); }
+      .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .kpi .value { font-size: 1.2rem; }
+      .filters { position: static; }
+      .filters label, .filters .field { flex: 1 1 calc(50% - 7px); min-width: 0; }
+      .filters input:not([type="checkbox"]), .filters select, .ms-btn { width: 100%; min-width: 0; max-width: none; }
+      .filters .check { flex-basis: 100%; }
+      .header-right { width: 100%; }
+      #pdf-password { flex: 1 1 100%; width: auto; }
+      #ingest-detail { margin: 8px 16px 0; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Expense Dashboard</h1>
+    <span class="muted" id="last-updated">Loading…</span>
+  </div>
+  <div class="header-right">
+    <input type="password" id="pdf-password" placeholder="PDF password (optional)" autocomplete="off" />
+    <input type="file" id="pdf-file-input" accept=".pdf" multiple style="display:none" onchange="uploadFiles(this.files)" />
+    <button class="hbtn" id="rules-btn" type="button" title="Rules that label groups of transactions">&#9881; Rules</button>
+    <button class="hbtn" id="upload-btn" onclick="document.getElementById('pdf-file-input').click()">&#128196; Upload PDF</button>
+    <button class="hbtn" id="ingest-btn" onclick="ingestFiles()">&#8679; Ingest New Files</button>
+    <span id="ingest-status"></span>
+  </div>
+</header>
+<div id="ingest-detail"></div>
+
+<nav class="tabs" aria-label="Dashboard pages">
+  <a href="#income"       data-page="income">Income</a>
+  <a href="#expenses"     data-page="expenses">Expenses</a>
+  <a href="#net"          data-page="net">Net &amp; cash flow</a>
+  <a href="#transactions" data-page="transactions">Transactions</a>
+</nav>
+
+<form class="filters" id="filters" onsubmit="return false">
+  <label>Period
+    <select id="f-preset">
+      <option value="all">All time</option>
+      <option value="this-month">This month</option>
+      <option value="last-month">Last month</option>
+      <option value="last-3">Last 3 months</option>
+      <option value="last-12">Last 12 months</option>
+      <option value="this-year">This calendar year</option>
+      <option value="last-year">Last calendar year</option>
+      <option value="this-fy">This FY (Apr–Mar)</option>
+      <option value="last-fy">Last FY</option>
+      <option value="custom">Custom</option>
+    </select>
+  </label>
+  <label>From <input type="date" id="f-start" /></label>
+  <label>To <input type="date" id="f-end" /></label>
+  <label>Merchant <input type="search" id="f-merchant" placeholder="e.g. swiggy" list="merchant-options" autocomplete="off" /></label>
+  <datalist id="merchant-options"></datalist>
+  <div class="field"><span id="lbl-type">Type</span>
+    <div class="ms" id="f-type" data-key="txn_type" data-all="Debit &amp; credit" data-noun="types" aria-labelledby="lbl-type"></div></div>
+  <div class="field"><span id="lbl-account">Paid with</span>
+    <div class="ms" id="f-account" data-key="account" data-all="Bank &amp; card" data-noun="methods" aria-labelledby="lbl-account"></div></div>
+  <div class="field"><span id="lbl-bank">Bank</span>
+    <div class="ms" id="f-bank" data-key="bank" data-all="All banks" data-noun="banks" aria-labelledby="lbl-bank"></div></div>
+  <div class="field"><span id="lbl-owner">Person</span>
+    <div class="ms" id="f-owner" data-key="owner" data-all="Everyone" data-noun="people" aria-labelledby="lbl-owner"></div></div>
+  <div class="field"><span id="lbl-category">Category</span>
+    <div class="ms" id="f-category" data-key="category" data-all="All categories" data-noun="categories" aria-labelledby="lbl-category"></div></div>
+  <label class="check"><input type="checkbox" id="f-transfers" /> Include transfers &amp; investments</label>
+  <button type="button" class="link-btn" onclick="resetFilters()">Reset</button>
+</form>
+<div id="active-filters"></div>
+
+<main>
+  <div class="error-banner" id="error-banner"></div>
+
+  <!-- ── Page 1: Income ───────────────────────────────────────────────── -->
+  <section class="page" id="page-income">
+    <div class="kpi-row">
+      <div class="kpi"><div class="label">Earned income</div><div class="value num" id="inc-earned">—</div><div class="sub" id="inc-earned-n">—</div></div>
+      <div class="kpi"><div class="label">Avg per month</div><div class="value num" id="inc-avg">—</div><div class="sub" id="inc-avg-sub">—</div></div>
+      <div class="kpi"><div class="label">Largest source</div><div class="value" id="inc-top">—</div><div class="sub" id="inc-top-sub">—</div></div>
+      <div class="kpi"><div class="label">Investment proceeds</div><div class="value num" id="inc-proceeds">—</div><div class="sub">stock sales, property refunds — not income</div></div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h2>By source</h2>
+        <p class="hint">Earned income first, then investment proceeds (money coming back out of an investment). Type, category and transfer filters don't apply on this page.</p>
+        <div class="chart-box tall"><canvas id="chart-inc-source" aria-label="Income by source"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>By year</h2>
+        <p class="hint">Each source keeps its colour across charts. Years whose salary account isn't in the data look low because the income is missing.</p>
+        <div class="chart-box tall"><canvas id="chart-inc-year" aria-label="Income by year and source"></canvas></div>
+      </div>
+      <div class="card wide">
+        <h2>By month</h2>
+        <p class="hint">Stacked by source. Hover a month for the breakdown.</p>
+        <div class="chart-box"><canvas id="chart-inc-month" aria-label="Income by month and source"></canvas></div>
+      </div>
+      <div class="card wide">
+        <h2>Top payers</h2>
+        <p class="hint" id="payer-hint">Who paid you. Click a payer to see their transactions.</p>
+        <div class="table-scroll limit">
+          <table class="data" id="table-inc-payers">
+            <thead><tr><th class="sortable" data-isort="merchant">Payer</th><th class="sortable" data-isort="source">Source</th>
+              <th class="sortable r" data-isort="count">Txns</th><th class="sortable r" data-isort="total">Total</th>
+              <th class="sortable" data-isort="first_date">First</th><th class="sortable" data-isort="last_date">Last</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card wide">
+        <h2>By date</h2>
+        <p class="hint" id="credit-hint">The latest 200 income credits.</p>
+        <div class="table-scroll limit">
+          <table class="data" id="table-inc-latest">
+            <thead><tr><th class="sortable" data-isort="txn_date">Date</th><th class="sortable" data-isort="merchant">Payer</th>
+              <th class="sortable" data-isort="source">Source</th><th class="sortable" data-isort="account">Account</th>
+              <th class="sortable" data-isort="owner">Person</th><th class="sortable r" data-isort="amount">Amount</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>By person</h2>
+        <p class="hint">Earned income. Click a bar to filter by that person.</p>
+        <div class="chart-box"><canvas id="chart-inc-owner" aria-label="Income by person"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>By account</h2>
+        <p class="hint">Where the money landed.</p>
+        <div class="chart-box"><canvas id="chart-inc-account" aria-label="Income by account"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Page 2: Expenses ─────────────────────────────────────────────── -->
+  <section class="page" id="page-expenses">
+    <div class="kpi-row">
+      <div class="kpi"><div class="label">Spend</div><div class="value num" id="kpi-spend">—</div><div class="sub" id="kpi-spend-n">—</div></div>
+      <div class="kpi"><div class="label">Avg monthly spend</div><div class="value num" id="kpi-avg">—</div><div class="sub" id="kpi-avg-sub">—</div></div>
+      <div class="kpi"><div class="label">Largest category</div><div class="value" id="kpi-topcat">—</div><div class="sub" id="kpi-topcat-sub">—</div></div>
+      <div class="kpi"><div class="label">Loan interest</div><div class="value num" id="kpi-interest">—</div><div class="sub" id="kpi-interest-sub">—</div></div>
+      <div class="kpi"><div class="label">Paid by card</div><div class="value num" id="kpi-card">—</div><div class="sub" id="kpi-card-sub">—</div></div>
+    </div>
+    <div class="grid">
+      <div class="card wide">
+        <h2 id="exp-month-title">Spend by month</h2>
+        <p class="hint">Transfers and investments are excluded unless “Include transfers &amp; investments” is ticked.</p>
+        <div class="chart-box"><canvas id="chart-monthly" aria-label="Monthly spend"></canvas></div>
+      </div>
+      <div class="card">
+        <h2 id="cat-title">Spend by category</h2>
+        <p class="hint" id="cat-hint">Debits only. Click a bar to filter by it.</p>
+        <div class="chart-box tall"><canvas id="chart-category" aria-label="Spend by category"></canvas></div>
+      </div>
+      <div class="card">
+        <h2 id="catm-title">Top categories by month</h2>
+        <p class="hint">Top 6 categories; the rest are grouped as Other.</p>
+        <div class="chart-box tall"><canvas id="chart-category-monthly" aria-label="Top categories by month"></canvas></div>
+      </div>
+      <div class="card wide">
+        <h2>Categories &amp; sub-categories</h2>
+        <div class="table-scroll limit">
+          <table class="data" id="table-subcat">
+            <thead><tr><th>Category</th><th>Sub-category</th><th class="r">Txns</th><th class="r">Total</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card wide">
+        <h2 id="merch-title">Top merchants</h2>
+        <p class="hint" id="merch-hint">Top 50 by total. Click a column heading to rank by it; click a merchant to see its transactions.</p>
+        <div class="table-scroll limit">
+          <table class="data" id="table-merchants">
+            <thead><tr>
+              <th class="sortable" data-msort="merchant">Merchant</th>
+              <th class="sortable" data-msort="category">Category</th>
+              <th class="sortable r" data-msort="count">Txns</th>
+              <th class="sortable r" data-msort="avg">Avg</th>
+              <th class="sortable r" data-msort="total">Total</th>
+              <th class="sortable" data-msort="last_date">Last</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Spend by person</h2>
+        <p class="hint">Click a bar to filter by that person.</p>
+        <div class="chart-box"><canvas id="chart-owner" aria-label="Spend by person"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>How you paid</h2>
+        <p class="hint"><span class="swatch" style="background:var(--series-1)"></span>Card — each card's statement lines, plus card bills paid from a bank for cards with no statement in the data.
+          <span class="swatch" style="background:var(--series-2)"></span>Bank — paid straight from a bank account, by UPI, auto-debit, transfer… Click a bar to filter.</p>
+        <div class="chart-box tall"><canvas id="chart-account" aria-label="Spend by payment method"></canvas></div>
+      </div>
+      <div class="card wide">
+        <h2>Card vs bank by month</h2>
+        <p class="hint">The same spending, split by how it was paid. Card spending lands in the month of the purchase (or of the bill, for cards with no statement).</p>
+        <div class="chart-box"><canvas id="chart-paid-month" aria-label="Card and bank spending by month"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Page 3: Net & cash flow ──────────────────────────────────────── -->
+  <section class="page" id="page-net">
+    <div class="kpi-row">
+      <div class="kpi"><div class="label">Income</div><div class="value num" id="net-income">—</div><div class="sub">earned (Income category)</div></div>
+      <div class="kpi"><div class="label">Spending</div><div class="value num" id="net-spend">—</div><div class="sub">incl. loan interest</div></div>
+      <div class="kpi"><div class="label">Net income</div><div class="value num" id="net-net">—</div><div class="sub" id="net-rate">—</div></div>
+      <div class="kpi"><div class="label">Net cash change</div><div class="value num" id="net-cash">—</div><div class="sub">after investing, principal &amp; transfers</div></div>
+      <div class="kpi"><div class="label">EMIs paid</div><div class="value num" id="kpi-emi">—</div><div class="sub" id="kpi-emi-sub">—</div></div>
+    </div>
+    <div class="grid">
+      <div class="card wide">
+        <h2>Where the money went</h2>
+        <p class="hint">Every rupee in (left) and out (right) of the accounts in the data, for the date, person, bank and account filters. Transfers between your own accounts cancel out; what's left is shown net. If more went out than came in, the gap is drawn from savings or accounts not in the data. Hover a band for its amount; the tables below hold the same figures.</p>
+        <div class="sankey-scroll"><div class="sankey-box"><canvas id="chart-sankey" aria-label="Money flow from sources to uses"></canvas></div></div>
+      </div>
+      <div class="card wide">
+        <h2>Income, spending and net by month</h2>
+        <p class="hint">Net income = income − spending. Investing and loan principal aren't spending, so they don't reduce it.</p>
+        <div class="chart-box"><canvas id="chart-net-month" aria-label="Income, spending and net by month"></canvas></div>
+      </div>
+      <div class="card wide">
+        <h2>Cash flow</h2>
+        <p class="hint">Every rupee in and out of the accounts in the data. Payments between your own accounts and cards cancel out. A negative net means the period was funded by borrowing, savings, or money from accounts not in the data.</p>
+        <div class="flow-grid">
+          <table class="data" id="table-flow-in"><thead><tr><th>Money in</th><th class="r">Amount</th></tr></thead><tbody></tbody></table>
+          <table class="data" id="table-flow-out"><thead><tr><th>Money out</th><th class="r">Amount</th></tr></thead><tbody></tbody></table>
+        </div>
+        <p class="flow-net" id="flow-net"></p>
+        <h3 class="sub-h">Year by year</h3>
+        <p class="hint">Same buckets per calendar year. Money out shown with −; "net" transfer columns are + when money came in from accounts not in the data. Years whose salary account isn't in the data are incomplete — their income is missing, not zero.</p>
+        <div class="table-scroll"><table class="data" id="table-flow-years"><thead></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card wide">
+        <h2>Loans</h2>
+        <p class="hint">Borrowed money isn't income and principal repaid isn't spending — only interest counts in Spend. Principal / interest are for the selected period and person; outstanding is the latest known balance.</p>
+        <div class="table-wrap">
+          <table class="data" id="table-loans">
+            <thead><tr><th>Loan</th><th class="r">Borrowed</th><th class="r">Principal repaid</th><th class="r">Interest paid</th><th class="r">Outstanding</th><th class="r">Rate</th><th class="r">EMI</th><th>Split from</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Page 4: Transactions ─────────────────────────────────────────── -->
+  <section class="page" id="page-transactions">
+    <div class="card">
+      <div class="tx-head">
+        <div class="tx-summary" id="tx-summary"></div>
+        <div class="tools">
+          <button type="button" class="link-btn" id="tx-rules">Rules</button>
+          <button type="button" class="primary-btn" id="tx-new-rule" title="Label every transaction that matches conditions — starts from the current filters">＋ New rule</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data" id="table-tx">
+          <thead><tr>
+            <th class="sortable" data-sort="txn_date">Date</th>
+            <th class="sortable" data-sort="merchant">Merchant</th>
+            <th class="sortable" data-sort="category">Category</th>
+            <th class="sortable" data-sort="txn_type">Type</th>
+            <th class="sortable r" data-sort="amount">Amount</th>
+            <th class="sortable" data-sort="bank_name">Paid with</th>
+            <th class="sortable" data-sort="owner">Person</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <label>Rows <select id="tx-page-size"><option>25</option><option selected>50</option><option>100</option><option>200</option></select></label>
+        <button type="button" class="link-btn" id="tx-prev">← Prev</button>
+        <span id="tx-page-info" class="num"></span>
+        <button type="button" class="link-btn" id="tx-next">Next →</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="recat" aria-labelledby="recat-title">
+  <form method="dialog" id="recat-form">
+    <h3 id="recat-title">Change category</h3>
+    <p class="what" id="recat-what"></p>
+    <p class="rule-note" id="recat-rule" hidden>Labelled by the rule “<span id="recat-rule-name"></span>”.
+      <button type="button" class="link-btn" id="recat-rule-edit" style="min-height:0;padding:2px 8px">Edit rule</button></p>
+    <div class="err" id="recat-err" role="alert"></div>
+    <label class="f">Category <select id="recat-cat" required></select></label>
+    <label class="f">Sub-category <select id="recat-sub"></select></label>
+    <fieldset>
+      <label><input type="radio" name="recat-scope" value="one" checked />
+        <span>Only this transaction<span class="sub">Kept through every re-import and rule run.</span></span></label>
+      <label><input type="radio" name="recat-scope" value="merchant" />
+        <span id="recat-merchant-label">All transactions from this merchant</span></label>
+    </fieldset>
+    <div class="actions">
+      <button type="button" class="link-btn" id="recat-reset" hidden>Back to automatic</button>
+      <button type="button" class="link-btn" id="recat-make-rule" title="Label every transaction like this one">Make a rule…</button>
+      <span class="spacer"></span>
+      <button type="button" class="link-btn" id="recat-cancel">Cancel</button>
+      <button type="submit" class="primary-btn" id="recat-save">Save</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="rules" class="modal" aria-labelledby="rules-title">
+  <h3 id="rules-title">Transaction rules</h3>
+  <p class="what">A rule gives every matching transaction a label, e.g. “small UPI payments from one account are rides”.
+    Rules run after merchant mappings and the built-in rules, and by default only label transactions nothing else has labelled.
+    A change made with ✎ always wins. Pausing or deleting a rule puts its transactions back the way they were.</p>
+  <div class="table-wrap">
+    <table class="data rules-list" id="table-rules">
+      <thead><tr><th>Rule</th><th>Label</th><th class="r">Transactions</th><th>On</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="actions">
+    <span class="spacer"></span>
+    <button type="button" class="link-btn" id="rules-close">Close</button>
+    <button type="button" class="primary-btn" id="rules-new">＋ New rule</button>
+  </div>
+</dialog>
+
+<dialog id="rule-edit" class="modal" aria-labelledby="rule-title">
+  <form id="rule-form" onsubmit="return false">
+    <h3 id="rule-title">New rule</h3>
+    <div class="err" id="rule-err" role="alert"></div>
+    <label class="rf">Name <input id="r-name" maxlength="120" placeholder="e.g. Small UPI payments are rides" /></label>
+
+    <div class="rule-sec">When a transaction…</div>
+    <div class="rule-grid">
+      <label class="rf">Is a <select id="r-type"><option value="debit">Debit (money out)</option><option value="credit">Credit (money in)</option></select></label>
+      <span></span>
+      <div class="rf full"><span>Belongs to <span class="any">· none ticked = anyone</span></span><div class="checks" id="r-owners"></div></div>
+      <div class="rf full"><span>In bank / card <span class="any">· none ticked = any</span></span><div class="checks" id="r-banks"></div></div>
+      <div class="rf full"><span>Paid with <span class="any">· none ticked = any</span></span><div class="checks" id="r-via"></div></div>
+      <label class="rf">Amount at least ₹ <input id="r-min" type="number" min="0" step="any" inputmode="decimal" /></label>
+      <label class="rf">Amount less than ₹ <input id="r-max" type="number" min="0" step="any" inputmode="decimal" /></label>
+      <label class="rf">On or after <input id="r-from" type="date" /></label>
+      <label class="rf">On or before <input id="r-to" type="date" /></label>
+      <label class="rf">Mentions any of <input id="r-contains" placeholder="words, comma-separated" /></label>
+      <label class="rf">Mentions none of <input id="r-excludes" placeholder="words, comma-separated" /></label>
+      <label class="check-row full"><input type="checkbox" id="r-unlabelled" checked />
+        <span>Only transactions without a label yet
+          <span class="sub">Unlabelled = “Other”, or a generic UPI transfer. Untick to relabel matching transactions whatever their label.</span></span></label>
+    </div>
+
+    <div class="rule-sec">…give it this label</div>
+    <div class="rule-grid">
+      <label class="rf">Category <select id="r-cat"></select></label>
+      <label class="rf">Sub-category <select id="r-sub"></select></label>
+      <label class="rf full">Rename merchant to <input id="r-merchant" placeholder="optional, e.g. Rapido" /></label>
+    </div>
+
+    <div class="rule-preview" id="rule-preview" aria-live="polite"></div>
+    <div class="actions">
+      <button type="button" class="link-btn" id="rule-delete" hidden>Delete rule</button>
+      <span class="spacer"></span>
+      <button type="button" class="link-btn" id="rule-cancel">Cancel</button>
+      <button type="submit" class="primary-btn" id="rule-save">Save rule</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+// ── Helpers ────────────────────────────────────────────────────────────────
+const INR  = v => "₹" + Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+const INR2 = v => "₹" + Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const kINR = v => v === 0 ? "₹0" : Math.abs(v) >= 1e7 ? "₹" + (v / 1e7).toFixed(2) + "Cr" : Math.abs(v) >= 1e5 ? "₹" + (v / 1e5).toFixed(1) + "L" : "₹" + (v / 1000).toFixed(0) + "k";
+const signed = v => (v < 0 ? "−" : "+") + INR(Math.abs(v));
+const esc  = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $    = id => document.getElementById(id);
+const css  = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const monthLabel = iso => new Date(iso + "T00:00:00").toLocaleString("en-IN", { month: "short", year: "2-digit" });
+const fmtDate    = iso => iso ? new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "";
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const SLOTS = 6;
+const slotColor = i => i < SLOTS ? css(`--series-${i + 1}`) : css("--series-other");
+
+const PAGES = ["income", "expenses", "net", "transactions"];
+const LEGACY_PAGES = { overview: "expenses", categories: "expenses" };
+const FILTER_KEYS = ["start", "end", "merchant", "txn_type", "account", "bank", "owner", "category", "include_transfers"];
+const MULTI = ["f-type", "f-account", "f-bank", "f-owner", "f-category"];
+const state = { page: "income", tx: { page: 1, sort: "txn_date", direction: "desc" },
+                merch: { sort: "total", direction: "desc" },
+                payers: { sort: "total", direction: "desc" }, credits: { sort: "txn_date", direction: "desc" }, meta: null };
+const charts = {};
+// Colours follow the entity (category / income source), not its rank under the current filter:
+// slots are assigned once from the unfiltered ranking and kept for the session.
+let categorySlots = null, sourceSlots = null;
+// The uncategorised "Other" category joins the neutral Other bucket instead of taking a colour slot
+const topCategories = cats => cats.map(c => c.category).filter(c => c !== "Other").slice(0, SLOTS);
+
+// ── Multi-select filters ───────────────────────────────────────────────────
+// An empty selection means "everything"; ticking every option collapses back to empty.
+const ms = {};
+function msInit(id, options) {
+  const root = $(id);
+  ms[id] = { options, values: new Set() };
+  root.innerHTML = `<button type="button" class="ms-btn" aria-haspopup="listbox" aria-expanded="false"><span></span></button>
+    <div class="ms-pop" hidden role="listbox" aria-multiselectable="true">
+      <div class="ms-actions"><button type="button" data-act="none">Show all</button></div>
+      <div class="ms-list">${options.map(o => `<label><input type="checkbox" value="${esc(o.value)}" /> ${esc(o.label)}</label>`).join("")}</div>
+    </div>`;
+  msRender(id);
+}
+function msGet(id) { return [...ms[id].values].join(","); }
+function msSet(id, csv) {
+  const valid = new Set(ms[id].options.map(o => o.value));
+  ms[id].values = new Set(String(csv || "").split(",").filter(v => valid.has(v)));
+  if (ms[id].values.size === ms[id].options.length) ms[id].values.clear();
+  msRender(id);
+}
+function msLabels(id) {
+  return ms[id].options.filter(o => ms[id].values.has(o.value)).map(o => o.label);
+}
+function msRender(id) {
+  const root = $(id), m = ms[id], labels = msLabels(id);
+  for (const cb of root.querySelectorAll(".ms-list input")) cb.checked = m.values.has(cb.value);
+  const btn = root.querySelector(".ms-btn");
+  btn.querySelector("span").textContent = !labels.length ? root.dataset.all
+    : labels.length <= 2 ? labels.join(", ") : `${labels.length} ${root.dataset.noun}`;
+  btn.classList.toggle("has-value", labels.length > 0);
+  btn.title = labels.join(", ");
+}
+function msClose(except) {
+  for (const id of MULTI) {
+    if (id === except) continue;
+    $(id).querySelector(".ms-pop").hidden = true;
+    $(id).querySelector(".ms-btn").setAttribute("aria-expanded", "false");
+  }
+}
+function msWire(id) {
+  const root = $(id);
+  root.addEventListener("click", e => {
+    if (e.target.closest(".ms-btn")) {
+      const pop = root.querySelector(".ms-pop");
+      msClose(id);
+      pop.hidden = !pop.hidden;
+      root.querySelector(".ms-btn").setAttribute("aria-expanded", String(!pop.hidden));
+    } else if (e.target.closest("[data-act='none']")) {
+      ms[id].values.clear(); msRender(id); onFiltersChanged({ debounce: true });
+    }
+  });
+  root.addEventListener("change", e => {
+    if (!e.target.matches(".ms-list input")) return;
+    e.target.checked ? ms[id].values.add(e.target.value) : ms[id].values.delete(e.target.value);
+    if (ms[id].values.size === ms[id].options.length) ms[id].values.clear();
+    msRender(id);
+    onFiltersChanged({ debounce: true });
+  });
+}
+document.addEventListener("click", e => { if (!e.target.closest(".ms")) msClose(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") msClose(); });
+
+// ── Filters <-> URL ────────────────────────────────────────────────────────
+function readFilters() {
+  return {
+    start: $("f-start").value, end: $("f-end").value,
+    merchant: $("f-merchant").value.trim(),
+    txn_type: msGet("f-type"), account: msGet("f-account"),
+    bank: msGet("f-bank"), owner: msGet("f-owner"), category: msGet("f-category"),
+    include_transfers: $("f-transfers").checked ? "true" : "",
+  };
+}
+function writeFilters(f) {
+  $("f-start").value = f.start || ""; $("f-end").value = f.end || "";
+  $("f-merchant").value = f.merchant || "";
+  msSet("f-type", f.txn_type); msSet("f-account", f.account);
+  msSet("f-bank", f.bank); msSet("f-owner", f.owner); msSet("f-category", f.category);
+  $("f-transfers").checked = f.include_transfers === "true";
+}
+function filterQuery(extra = {}) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries({ ...readFilters(), ...extra })) if (v !== "" && v != null) p.set(k, v);
+  return p.toString();
+}
+function syncUrl() {
+  const q = filterQuery();
+  history.replaceState(null, "", location.pathname + (q ? "?" + q : "") + "#" + state.page);
+}
+function describeFilters() {
+  const f = readFilters(), parts = [];
+  if (f.start || f.end) parts.push(`${f.start ? fmtDate(f.start) : "start"} – ${f.end ? fmtDate(f.end) : "today"}`);
+  if (f.merchant) parts.push(`merchant contains “${f.merchant}”`);
+  for (const id of MULTI) { const l = msLabels(id); if (l.length) parts.push(l.join(" or ")); }
+  const cats = msLabels("f-category");
+  parts.push(f.include_transfers || cats.some(c => ["Transfer", "Investment"].includes(c)) ? "transfers & investments included" : "transfers & investments excluded");
+  $("active-filters").textContent = "Showing: " + parts.join(" · ");
+}
+
+function applyPreset(preset) {
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  const fyStartYear = m >= 3 ? y : y - 1;
+  const ranges = {
+    "all":        ["", ""],
+    "this-month": [iso(new Date(y, m, 1)), iso(new Date(y, m + 1, 0))],
+    "last-month": [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))],
+    "last-3":     [iso(new Date(y, m - 2, 1)), iso(new Date(y, m + 1, 0))],
+    "last-12":    [iso(new Date(y, m - 11, 1)), iso(new Date(y, m + 1, 0))],
+    "this-year":  [iso(new Date(y, 0, 1)), iso(new Date(y, 11, 31))],
+    "last-year":  [iso(new Date(y - 1, 0, 1)), iso(new Date(y - 1, 11, 31))],
+    "this-fy":    [iso(new Date(fyStartYear, 3, 1)), iso(new Date(fyStartYear + 1, 2, 31))],
+    "last-fy":    [iso(new Date(fyStartYear - 1, 3, 1)), iso(new Date(fyStartYear, 2, 31))],
+  };
+  if (!ranges[preset]) return;
+  [$("f-start").value, $("f-end").value] = ranges[preset];
+}
+
+function resetFilters() {
+  writeFilters({});
+  $("f-preset").value = "all";
+  onFiltersChanged();
+}
+
+let debounceTimer;
+function onFiltersChanged({ debounce = false } = {}) {
+  clearTimeout(debounceTimer);
+  const run = () => { state.tx.page = 1; syncUrl(); describeFilters(); refresh(); };
+  debounce ? (debounceTimer = setTimeout(run, 350)) : run();
+}
+function filterTo(id, value) { msSet(id, value); onFiltersChanged(); }
+
+// ── Data loading ───────────────────────────────────────────────────────────
+async function getJSON(url) {
+  const res = await fetch(url);
+  if (!res.ok) {
+    let detail = "HTTP " + res.status;
+    try { detail = (await res.json()).detail || detail; } catch (_) {}
+    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+  }
+  return res.json();
+}
+
+function showError(err) {
+  const b = $("error-banner");
+  if (!err) { b.style.display = "none"; return; }
+  b.textContent = "Couldn't load data: " + err.message + " — is the server and database running?";
+  b.style.display = "block";
+}
+
+async function refresh() {
+  try {
+    if (state.page === "transactions") await loadTransactions();
+    else if (state.page === "income") renderIncome(await getJSON("/dashboard/api/income?" + incomeQuery()));
+    else if (state.page === "net") {
+      const [n, cy, l] = await Promise.all([getJSON("/dashboard/api/net?" + filterQuery()),
+                                            getJSON("/dashboard/api/cashflow/yearly?" + filterQuery()),
+                                            getJSON("/dashboard/api/loans?" + filterQuery())]);
+      renderNet(n); renderCashflow(n); renderCashflowYears(cy); renderLoans(l);
+    } else renderExpenses(await getJSON("/dashboard/api/summary?" + filterQuery({ merchant_sort: state.merch.sort, merchant_dir: state.merch.direction })));
+    showError(null);
+    $("last-updated").textContent = "Updated " + new Date().toLocaleTimeString();
+  } catch (err) {
+    showError(err);
+    console.error(err);
+  }
+}
+
+async function loadMeta() {
+  const [meta, tax] = await Promise.all([getJSON("/dashboard/api/meta"), getJSON("/dashboard/api/taxonomy")]);
+  state.meta = meta;
+  state.taxonomy = tax.categories;
+  msInit("f-bank", meta.banks.map(b => ({ value: b, label: b })));
+  msInit("f-owner", meta.owners.map(o => ({ value: o, label: o })));
+  msInit("f-category", meta.categories.map(c => ({ value: c, label: c })));
+  $("f-start").min = $("f-end").min = meta.min_date || "";
+  $("f-start").max = $("f-end").max = meta.max_date || "";
+  // Fix colour slots from the unfiltered rankings
+  const [all, inc] = await Promise.all([getJSON("/dashboard/api/summary"), getJSON("/dashboard/api/income")]);
+  categorySlots = topCategories(all.categories);
+  sourceSlots = inc.by_source.map(s => s.source).slice(0, SLOTS);
+  $("merchant-options").innerHTML = all.merchants.map(m => `<option value="${esc(m.merchant)}">`).join("");
+}
+
+// ── Charts ─────────────────────────────────────────────────────────────────
+function baseOptions(extra = {}) {
+  const text = css("--text-secondary"), grid = css("--grid");
+  return {
+    responsive: true, maintainAspectRatio: false,
+    interaction: { mode: "index", intersect: false },
+    plugins: {
+      legend: { labels: { color: text, boxWidth: 12, boxHeight: 12, font: { size: 12 } } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${INR(ctx.parsed.y ?? ctx.parsed.x ?? ctx.parsed)}` } },
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: text }, border: { color: grid } },
+      y: { grid: { color: grid }, ticks: { color: text, callback: v => kINR(v) }, border: { display: false } },
+    },
+    ...extra,
+  };
+}
+function setChart(id, config, hasData = true) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+  const canvas = $(id), box = canvas.parentElement;
+  box.querySelector(".empty")?.remove();
+  canvas.style.display = hasData ? "" : "none";
+  if (!hasData) { box.insertAdjacentHTML("beforeend", `<div class="empty">No transactions match these filters.</div>`); return; }
+  charts[id] = new Chart(canvas, config);
+}
+const bar = (label, data, color, extra = {}) => ({
+  label, data, backgroundColor: color, borderRadius: 4, borderSkipped: "start",
+  borderColor: css("--surface-1"), borderWidth: { left: 0, right: 0, top: 0, bottom: 0 },
+  maxBarThickness: 28, categoryPercentage: 0.75, barPercentage: 0.9, ...extra,
+});
+
+function horizontalBar(id, labels, values, label, onClick, colors) {
+  const opts = baseOptions({ indexAxis: "y", interaction: { mode: "nearest", axis: "y", intersect: false } });
+  opts.plugins.legend = { display: false };
+  opts.plugins.tooltip.callbacks.label = ctx => ` ${INR(ctx.parsed.x)}`;
+  opts.scales = {
+    x: { grid: { color: css("--grid") }, ticks: { color: css("--text-secondary"), callback: v => kINR(v) }, border: { display: false } },
+    y: { grid: { display: false }, ticks: { color: css("--text-secondary"), font: { size: 11 } } },
+  };
+  if (onClick) {
+    opts.onClick = (_, els) => els.length && onClick(labels[els[0].index]);
+    opts.onHover = (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; };
+  }
+  setChart(id, { type: "bar", data: { labels, datasets: [bar(label, values, colors || css("--series-1"))] }, options: opts }, values.some(v => v));
+}
+
+// Stacked bars: one series per slotted entity (fixed colour), everything else in a neutral Other
+function stacked(id, periods, rows, periodKey, entityKey, slots, periodLabel) {
+  const series = new Map(slots.map(c => [c, new Array(periods.length).fill(0)]));
+  const other = new Array(periods.length).fill(0);
+  for (const r of rows) {
+    const i = periods.indexOf(r[periodKey]);
+    if (i >= 0) (series.has(r[entityKey]) ? series.get(r[entityKey]) : other)[i] += r.total;
+  }
+  const datasets = [];
+  slots.forEach((c, i) => { const d = series.get(c); if (d.some(v => v)) datasets.push(bar(c, d, slotColor(i), { stack: "s", borderWidth: { top: 2 }, borderRadius: 0 })); });
+  if (other.some(v => v)) datasets.push(bar("Other", other, css("--series-other"), { stack: "s", borderWidth: { top: 2 }, borderRadius: 0 }));
+  if (datasets.length) Object.assign(datasets[datasets.length - 1], { borderRadius: { topLeft: 4, topRight: 4 } });
+  const opts = baseOptions();
+  opts.scales.x.stacked = true; opts.scales.y.stacked = true;
+  opts.plugins.legend.position = "bottom";
+  opts.plugins.tooltip.filter = item => item.parsed.y !== 0;
+  setChart(id, { type: "bar", data: { labels: periods.map(periodLabel), datasets }, options: opts }, periods.length > 0);
+}
+
+// ── Page 1: Income ─────────────────────────────────────────────────────────
+function renderIncome(d) {
+  const k = d.kpis;
+  $("inc-earned").textContent = INR(k.earned);
+  $("inc-earned-n").textContent = `${k.earned_count.toLocaleString("en-IN")} credits`;
+  $("inc-avg").textContent = INR(k.avg_monthly);
+  $("inc-avg-sub").textContent = `over ${k.months} month${k.months === 1 ? "" : "s"} with income`;
+  $("inc-proceeds").textContent = INR(k.proceeds);
+  const earned = d.by_source.filter(s => s.kind === "earned");
+  if (earned.length && k.earned) {
+    $("inc-top").textContent = earned[0].source;
+    $("inc-top-sub").textContent = `${INR(earned[0].total)} · ${Math.round(100 * earned[0].total / k.earned)}% of earned`;
+  } else { $("inc-top").textContent = "—"; $("inc-top-sub").textContent = "—"; }
+
+  const slots = sourceSlots || d.by_source.map(s => s.source).slice(0, SLOTS);
+  const colorOf = s => { const i = slots.indexOf(s); return i >= 0 ? slotColor(i) : css("--series-other"); };
+  const src = [...earned, ...d.by_source.filter(s => s.kind === "proceeds")];
+  horizontalBar("chart-inc-source", src.map(s => s.kind === "proceeds" ? `${s.source} (proceeds)` : s.source),
+                src.map(s => s.total), "Income", null, src.map(s => colorOf(s.source)));
+
+  const years = [...new Set(d.by_year.map(r => r.year))].sort();
+  stacked("chart-inc-year", years, d.by_year, "year", "source", slots, String);
+  const months = [...new Set(d.by_month.map(r => r.month))].sort();
+  stacked("chart-inc-month", months, d.by_month, "month", "source", slots, monthLabel);
+
+  const sw = s => `<span class="swatch" style="background:${colorOf(s)}"></span>`;
+  $("table-inc-payers").tBodies[0].innerHTML = d.payers.length ? d.payers.map(r => `
+    <tr><td><button type="button" class="merchant-link" data-merchant="${esc(r.merchant)}">${esc(r.merchant || "Unknown")}</button></td>
+        <td class="nowrap">${sw(r.source)}${esc(r.source)}</td>
+        <td class="r num">${r.count.toLocaleString("en-IN")}</td><td class="r num">${INR(r.total)}</td>
+        <td class="num nowrap">${fmtDate(r.first_date)}</td><td class="num nowrap">${fmtDate(r.last_date)}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="empty">No income matches these filters.</td></tr>`;
+  $("table-inc-latest").tBodies[0].innerHTML = d.latest.length ? d.latest.map(r => `
+    <tr title="${esc(r.raw_text)}"><td class="num" style="white-space:nowrap">${fmtDate(r.txn_date)}</td>
+        <td>${esc(r.merchant || "Unknown")}</td>
+        <td class="nowrap">${sw(r.source)}${esc(r.source)}</td>
+        <td class="nowrap">${esc(r.bank_name || "")} · ${esc(r.account === "Credit card" ? "card" : "account")}</td>
+        <td>${esc(r.owner || "—")}</td>
+        <td class="r num amt-credit nowrap">+${INR(r.amount)}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="empty">No income matches these filters.</td></tr>`;
+
+  showIncomeSort();
+  horizontalBar("chart-inc-owner", d.by_owner.map(r => r.owner), d.by_owner.map(r => r.total), "Income",
+                owner => { if (owner !== "Unassigned") filterTo("f-owner", owner); });
+  horizontalBar("chart-inc-account", d.by_account.map(r => r.account), d.by_account.map(r => r.total), "Income");
+}
+
+function incomeQuery() {
+  return filterQuery({ payer_sort: state.payers.sort, payer_dir: state.payers.direction,
+                       credit_sort: state.credits.sort, credit_dir: state.credits.direction });
+}
+const TEXT_COLS = ["merchant", "source", "account", "owner"];
+const INC_SORT_TEXT = { merchant: "payer", source: "source", count: "number of credits", total: "total",
+                        first_date: "first credit", last_date: "latest credit", txn_date: "date",
+                        account: "account", owner: "person", amount: "amount" };
+function sortOrderText(col, dir) {
+  if (TEXT_COLS.includes(col)) return dir === "asc" ? "A–Z" : "Z–A";
+  if (col.endsWith("date")) return dir === "desc" ? "newest first" : "oldest first";
+  return dir === "desc" ? "highest first" : "lowest first";
+}
+function showIncomeSort() {
+  for (const [table, st] of [["table-inc-payers", state.payers], ["table-inc-latest", state.credits]]) {
+    for (const th of document.querySelectorAll(`#${table} th.sortable`)) {
+      th.setAttribute("aria-sort", th.dataset.isort === st.sort ? (st.direction === "asc" ? "ascending" : "descending") : "none");
+    }
+  }
+  const p = state.payers, c = state.credits;
+  $("payer-hint").textContent = `Top 50 payers by ${INC_SORT_TEXT[p.sort]} (${sortOrderText(p.sort, p.direction)}). Click a column heading to rank by it; click a payer to see their transactions.`;
+  $("credit-hint").textContent = c.sort === "txn_date" && c.direction === "desc" ? "The latest 200 income credits. Click a column heading to rank by it."
+    : `200 income credits by ${INC_SORT_TEXT[c.sort]} (${sortOrderText(c.sort, c.direction)}).`;
+}
+function sortIncome(which, col) {
+  const st = state[which];
+  // First click: the natural order (names A–Z, numbers and dates high → low); again flips it
+  st.direction = st.sort === col ? (st.direction === "asc" ? "desc" : "asc") : (TEXT_COLS.includes(col) ? "asc" : "desc");
+  st.sort = col;
+  refresh();
+}
+
+// ── Page 2: Expenses ───────────────────────────────────────────────────────
+function renderExpenses(s) {
+  const k = s.kpis, side = s.breakdown_side === "credit" ? "Credits" : "Spend";
+  $("kpi-spend").textContent = INR(side === "Spend" ? k.spend : k.income + k.other_in);
+  $("kpi-spend-n").textContent = `${k.spend_count.toLocaleString("en-IN")} debits`;
+  $("kpi-avg").textContent = INR(k.avg_monthly_spend);
+  $("kpi-avg-sub").textContent = `over ${s.monthly.length} month${s.monthly.length === 1 ? "" : "s"}`;
+  const top = s.categories.find(c => c.category !== "Other") || s.categories[0];
+  const total = s.categories.reduce((a, c) => a + c.total, 0);
+  $("kpi-topcat").textContent = top ? top.category : "—";
+  $("kpi-topcat-sub").textContent = top && total ? `${INR(top.total)} · ${Math.round(100 * top.total / total)}% of ${side.toLowerCase()}` : "—";
+  const loan = s.categories.find(c => c.category === "Loan");
+  $("kpi-interest").textContent = INR(loan ? loan.total : 0);
+  $("kpi-interest-sub").textContent = loan && total ? `${Math.round(100 * loan.total / total)}% of spend · counted as spending` : "interest part of EMIs";
+
+  // Monthly: the side the type filter picks (one series → no legend; the title names it)
+  const credit = s.breakdown_side === "credit";
+  $("exp-month-title").textContent = credit ? "Credits by month" : "Spend by month";
+  const opts = baseOptions(); opts.plugins.legend.display = false;
+  setChart("chart-monthly", { type: "bar", data: { labels: s.monthly.map(r => monthLabel(r.month)),
+    datasets: [bar(credit ? "Credits" : "Spend", s.monthly.map(r => credit ? r.income + r.other_in : r.spend), css(credit ? "--series-2" : "--series-1"))] },
+    options: opts }, s.monthly.length > 0);
+
+  $("cat-title").textContent = `${side} by category`;
+  $("cat-hint").textContent = (side === "Spend" ? "Debits only — the Income page covers money in." : "Credits only — set Type to Debit for spend.") + " Click a bar to filter by it.";
+  $("catm-title").textContent = `Top categories by month (${side.toLowerCase()})`;
+  $("merch-title").textContent = side === "Spend" ? "Top merchants" : "Top payers";
+
+  const cats = s.categories.slice(0, 15);
+  horizontalBar("chart-category", cats.map(r => r.category), cats.map(r => r.total), side, cat => filterTo("f-category", cat));
+  const months = [...new Set(s.category_monthly.map(r => r.month))].sort();
+  stacked("chart-category-monthly", months, s.category_monthly, "month", "category", categorySlots || topCategories(s.categories), monthLabel);
+
+  $("table-subcat").tBodies[0].innerHTML = s.sub_categories.length ? s.sub_categories.map(r => `
+    <tr><td>${esc(r.category)}</td><td>${esc(r.sub_category || "—")}</td>
+        <td class="r num">${r.count.toLocaleString("en-IN")}</td><td class="r num">${INR(r.total)}</td></tr>`).join("")
+    : `<tr><td colspan="4" class="empty">No transactions match these filters.</td></tr>`;
+  renderMerchants(s.merchants);
+
+  const key = credit ? "income" : "spend";
+  horizontalBar("chart-owner", s.by_owner.map(r => r.owner), s.by_owner.map(r => r[key]), side,
+                owner => { if (owner !== "Unassigned") filterTo("f-owner", owner); });
+  renderPaidVia(s);
+}
+
+function renderPaidVia(s) {
+  const pv = s.paid_via, total = pv.reduce((a, r) => a + r.total, 0);
+  const card = pv.filter(r => r.method === "Card").reduce((a, r) => a + r.total, 0);
+  $("kpi-card").textContent = INR(card);
+  $("kpi-card-sub").textContent = total ? `${Math.round(100 * card / total)}% of spend · ${INR(total - card)} from bank` : "—";
+  const color = r => css(r.method === "Card" ? "--series-1" : "--series-2");
+  const rows = [...pv.filter(r => r.method === "Card"), ...pv.filter(r => r.method === "Bank")];
+  horizontalBar("chart-account", rows.map(r => r.via), rows.map(r => r.total), "Spend",
+                via => filterTo("f-account", rows.find(r => r.via === via).method === "Card" ? "card" : "bank"), rows.map(color));
+  const months = [...new Set(s.paid_monthly.map(r => r.month))].sort();
+  const series = m => months.map(mo => s.paid_monthly.filter(r => r.month === mo && r.method === m).reduce((a, r) => a + r.total, 0));
+  const opts = baseOptions();
+  opts.scales.x.stacked = true; opts.scales.y.stacked = true;
+  opts.plugins.legend.position = "bottom";
+  setChart("chart-paid-month", { type: "bar", data: { labels: months.map(monthLabel), datasets: [
+    bar("Card", series("Card"), css("--series-1"), { stack: "s", borderWidth: { top: 2 }, borderRadius: 0 }),
+    bar("Bank", series("Bank"), css("--series-2"), { stack: "s", borderWidth: { top: 2 }, borderRadius: { topLeft: 4, topRight: 4 } }),
+  ] }, options: opts }, months.length > 0);
+}
+
+const MERCH_SORT_TEXT = { merchant: "name", category: "category", count: "number of transactions",
+                         avg: "average amount", total: "total", last_date: "most recent" };
+function renderMerchants(rows) {
+  $("table-merchants").tBodies[0].innerHTML = rows.length ? rows.map(r => `
+    <tr><td><button type="button" class="merchant-link" data-merchant="${esc(r.merchant)}">${esc(r.merchant)}</button></td>
+        <td>${esc(r.category || "—")}</td>
+        <td class="r num">${r.count.toLocaleString("en-IN")}</td><td class="r num">${INR(r.avg)}</td>
+        <td class="r num">${INR(r.total)}</td><td class="num" style="white-space:nowrap">${fmtDate(r.last_date)}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="empty">No transactions match these filters.</td></tr>`;
+  const { sort, direction } = state.merch;
+  for (const th of document.querySelectorAll("#table-merchants th.sortable")) {
+    th.setAttribute("aria-sort", th.dataset.msort === sort ? (direction === "asc" ? "ascending" : "descending") : "none");
+  }
+  const order = ["merchant", "category"].includes(sort) ? (direction === "asc" ? "A–Z" : "Z–A")
+              : sort === "last_date" ? (direction === "desc" ? "newest first" : "oldest first")
+              : (direction === "desc" ? "highest first" : "lowest first");
+  $("merch-hint").textContent = `Top 50 by ${MERCH_SORT_TEXT[sort]} (${order}). Click a column heading to rank by it; click a merchant to see its transactions.`;
+}
+async function sortMerchants(col) {
+  const m = state.merch;
+  // First click: the natural order for the column (names A–Z, numbers and dates high → low); again flips it
+  const natural = ["merchant", "category"].includes(col) ? "asc" : "desc";
+  m.direction = m.sort === col ? (m.direction === "asc" ? "desc" : "asc") : natural;
+  m.sort = col;
+  try {
+    const d = await getJSON("/dashboard/api/merchants?" + filterQuery({ sort: m.sort, direction: m.direction }));
+    renderMerchants(d.merchants);
+  } catch (err) { showError(err); }
+}
+
+// ── Page 3: Net & cash flow ────────────────────────────────────────────────
+const SOURCE_NAMES = { Dividend: "Dividends", "Insurance Payout": "Insurance payout", "Refund & Cashback": "Cashback", Other: "Other income" };
+const CATEGORY_NAMES = { Loan: "Loan interest", Other: "Unlabelled spending", "Card Spend": "Card spend (no statement)" };
+const MID = "Money in", SPEND = "Spending";
+
+function sankeyData(n) {
+  const flows = [], column = {}, group = {};
+  const add = (from, to, flow, g) => { if (flow > 0.5) { flows.push({ from, to, flow }); if (g) group[g[0]] = g[1]; } };
+  // Bands under 1% of the total are unreadable slivers: fold them into one "other" node per side
+  const small = Math.max(n.money_in, n.money_out) * 0.01;
+  let smallIncome = 0, smallIn = 0, smallOut = 0;
+  // Left: where money came from
+  for (const s of n.income_by_source) {
+    if (s.total < small) { smallIncome += s.total; continue; }
+    const name = SOURCE_NAMES[s.source] || s.source; add(name, MID, s.total, [name, "income"]); column[name] = 0;
+  }
+  if (smallIncome > 0) { add("Interest, dividends & other", MID, smallIncome, ["Interest, dividends & other", "income"]); column["Interest, dividends & other"] = 0; }
+  for (const l of n.lines.filter(l => l.direction === "in" && l.key !== "income")) {
+    if (l.amount < small) { smallIn += l.amount; continue; }
+    add(l.label, MID, l.amount, [l.label, l.key === "borrowed" ? "borrow" : "inflow"]); column[l.label] = 0;
+  }
+  if (smallIn > 0) { add("Other money in", MID, smallIn, ["Other money in", "inflow"]); column["Other money in"] = 0; }
+  const shortfall = n.money_out - n.money_in;
+  if (shortfall > 0) { add("Drawn from savings / other accounts", MID, shortfall, ["Drawn from savings / other accounts", "borrow"]); column["Drawn from savings / other accounts"] = 0; }
+  column[MID] = 1; group[MID] = "mid";
+  // Right: where it went; spending opens into its top categories
+  const spendLine = n.lines.find(l => l.key === "spend");
+  if (spendLine && spendLine.amount > 0) {
+    add(MID, SPEND, spendLine.amount, [SPEND, "spend"]); column[SPEND] = 2;
+    const cats = n.spend_by_category, top = cats.slice(0, 9).filter(c => c.total >= small),
+          rest = cats.filter(c => !top.includes(c)).reduce((a, c) => a + c.total, 0);
+    for (const c of top) { const name = CATEGORY_NAMES[c.category] || c.category; add(SPEND, name, c.total, [name, "spend"]); column[name] = 3; }
+    if (rest > 0) { add(SPEND, "Other categories", rest, ["Other categories", "spend"]); column["Other categories"] = 3; }
+  }
+  for (const l of n.lines.filter(l => l.direction === "out" && l.key !== "spend")) {
+    if (l.amount < small) { smallOut += l.amount; continue; }
+    const g = l.key === "invested" ? "save" : l.key === "principal" ? "debt" : "outflow";
+    add(MID, l.label, l.amount, [l.label, g]); column[l.label] = 2;
+  }
+  if (smallOut > 0) { add(MID, "Other money out", smallOut, ["Other money out", "outflow"]); column["Other money out"] = 2; }
+  if (n.net > 0) { add(MID, "Kept (cash grew)", n.net, ["Kept (cash grew)", "save"]); column["Kept (cash grew)"] = 2; }
+  // Node totals for the labels
+  const inflow = {}, outflow = {};
+  for (const f of flows) { outflow[f.from] = (outflow[f.from] || 0) + f.flow; inflow[f.to] = (inflow[f.to] || 0) + f.flow; }
+  const labels = {};
+  for (const node of Object.keys(column)) labels[node] = `${node}  ${kINR(Math.max(inflow[node] || 0, outflow[node] || 0))}`;
+  return { flows, column, group, labels };
+}
+
+function renderNet(n) {
+  const income = n.lines.find(l => l.key === "income")?.amount || 0;
+  const spend = n.lines.find(l => l.key === "spend")?.amount || 0;
+  const netIncome = income - spend;
+  $("net-income").textContent = INR(income);
+  $("net-spend").textContent = INR(spend);
+  $("net-net").textContent = signed(netIncome);
+  $("net-net").className = "value num " + (netIncome < 0 ? "amt-neg" : "amt-credit");
+  $("net-rate").textContent = income ? `savings rate ${Math.round(100 * netIncome / income)}%` : "no income in range";
+  $("net-cash").textContent = signed(n.net);
+  $("net-cash").className = "value num " + (n.net < 0 ? "amt-neg" : "amt-credit");
+
+  const { flows, column, group, labels } = sankeyData(n);
+  const colors = {
+    income: css("--series-1"), inflow: css("--series-other"), borrow: css("--series-4"), mid: css("--text-muted"),
+    spend: css("--series-2"), save: css("--series-3"), debt: css("--series-4"), outflow: css("--series-other"),
+  };
+  const nodeColor = node => colors[group[node]] || css("--series-other");
+  setChart("chart-sankey", {
+    type: "sankey",
+    data: { datasets: [{
+      data: flows, column, labels, size: "max", nodeWidth: 12, nodePadding: 14, borderWidth: 0,
+      colorFrom: c => nodeColor(c.dataset.data[c.dataIndex].from),
+      colorTo: c => nodeColor(c.dataset.data[c.dataIndex].to),
+      colorMode: "gradient", alpha: 0.35,
+      color: css("--text-primary"), font: { size: 11 },
+    }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: {
+        title: () => "", label: ctx => { const f = ctx.raw; return ` ${f.from} → ${f.to}: ${INR(f.flow)}`; } } } },
+    },
+  }, flows.length > 0);
+
+  // Monthly: income and spending bars + net line, one rupee axis
+  const m = n.monthly, opts = baseOptions();
+  opts.plugins.legend.position = "bottom";
+  setChart("chart-net-month", { data: { labels: m.map(r => monthLabel(r.month)), datasets: [
+    { ...bar("Income", m.map(r => r.income), css("--series-1")), type: "bar", order: 2 },
+    { ...bar("Spending", m.map(r => r.spend), css("--series-2")), type: "bar", order: 2 },
+    { type: "line", label: "Net income", data: m.map(r => r.net), borderColor: css("--text-primary"), backgroundColor: css("--text-primary"),
+      borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, tension: 0.25, order: 1 },
+  ] }, options: opts }, m.length > 0);
+}
+
+function renderCashflow(c) {
+  for (const dir of ["in", "out"]) {
+    const lines = c.lines.filter(x => x.direction === dir && x.amount);
+    const total = dir === "in" ? c.money_in : c.money_out;
+    $(`table-flow-${dir}`).tBodies[0].innerHTML = lines.map(x =>
+      `<tr><td>${esc(x.label)}</td><td class="r num">${INR(x.amount)}</td></tr>`).join("") +
+      `<tr class="flow-total"><td>Total</td><td class="r num">${INR(total)}</td></tr>`;
+  }
+  $("flow-net").innerHTML = `Net change: <b class="num ${c.net < 0 ? "amt-neg" : "amt-credit"}">${signed(c.net)}</b>`;
+}
+
+function renderCashflowYears(d) {
+  const t = $("table-flow-years");
+  if (!d.years.length) { t.tHead.innerHTML = ""; t.tBodies[0].innerHTML = ""; return; }
+  const SHORT = { income: "Income", borrowed: "Borrowed", deposit_back: "Deposits back", redeemed: "Redeemed",
+                  own_accounts: "Own accts (net)", family_others: "Family (net)", refunds_other: "Refunds",
+                  spend: "Spending", invested: "Invested", principal: "Principal", deposit_paid: "Deposits", cash: "Cash" };
+  const lakh = v => `${(v / 1e5).toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}L`;
+  const cols = d.years[0].lines.map(l => ({ key: l.key, label: SHORT[l.key] || l.label }));
+  t.tHead.innerHTML = '<tr><th>Year</th><th class="r">Net</th>' + cols.map(c => `<th class="r">${esc(c.label)}</th>`).join("") + "</tr>";
+  t.tBodies[0].innerHTML = d.years.map(y => {
+    const by = Object.fromEntries(y.lines.map(l => [l.key, l.direction === "in" ? l.amount : -l.amount]));
+    const net = `<td class="r num"><b class="${y.net < 0 ? "amt-neg" : "amt-credit"}">${y.net < 0 ? "−" : "+"}${lakh(Math.abs(y.net))}</b></td>`;
+    return `<tr><td>${y.year}</td>${net}` + cols.map(c => {
+      const v = by[c.key] || 0;
+      return `<td class="r num">${Math.abs(v) >= 500 ? (v < 0 ? "−" : "") + lakh(Math.abs(v)) : "—"}</td>`;
+    }).join("") + "</tr>";
+  }).join("");
+}
+
+function renderLoans(l) {
+  const t = l.totals;
+  $("kpi-emi").textContent = INR(t.emis_paid);
+  $("kpi-emi-sub").textContent = `${INR(t.interest_paid)} interest · ${INR(t.principal_repaid)} principal`;
+  const pct = v => v == null ? "—" : `${v}%`;
+  const splitText = s => esc((s || "").replace(/: \d+/g, "").replace(/;/g, ","));
+  $("table-loans").tBodies[0].innerHTML = l.loans.length ? l.loans.map(x => `
+    <tr><td>${esc(x.lender)} ${esc(x.product)}<div class="sub">${esc(x.owners || "")}${x.status === "Closed" ? " · closed" : ""}</div></td>
+        <td class="r num">${INR(x.borrowed)}${x.disbursed > x.borrowed + 1 ? `<div class="sub">limit · ${INR(x.disbursed)} drawn in total</div>` : ""}</td>
+        <td class="r num">${INR(x.principal_repaid)}</td>
+        <td class="r num">${INR(x.interest_paid)}</td>
+        <td class="r num">${x.outstanding == null ? "—" : INR(x.outstanding)}${x.outstanding_as_of ? `<div class="sub">as of ${fmtDate(x.outstanding_as_of)}</div>` : ""}</td>
+        <td class="r num">${pct(x.rate_pct)}</td>
+        <td class="r num">${x.emi == null ? "—" : INR(x.emi)}</td>
+        <td class="sub">${splitText(x.split)}</td></tr>`).join("")
+    : `<tr><td colspan="8" class="empty">No loans for these filters.</td></tr>`;
+}
+
+// ── Page 4: Transactions ───────────────────────────────────────────────────
+async function loadTransactions() {
+  const size = Number($("tx-page-size").value);
+  const t = await getJSON("/dashboard/api/transactions?" + filterQuery({
+    page: state.tx.page, page_size: size, sort: state.tx.sort, direction: state.tx.direction,
+  }));
+  $("tx-summary").innerHTML = `
+    <span><b class="num">${t.total.toLocaleString("en-IN")}</b> transactions</span>
+    <span>Debits <b class="num">${INR2(t.total_debits)}</b></span>
+    <span>Credits <b class="num">${INR2(t.total_credits)}</b></span>`;
+  $("table-tx").tBodies[0].innerHTML = t.rows.length ? t.rows.map(r => `
+    <tr title="${esc(r.raw_text)}">
+      <td class="num" style="white-space:nowrap">${fmtDate(r.txn_date)}</td>
+      <td><button type="button" class="merchant-link" data-merchant="${esc(r.merchant)}">${esc(r.merchant || "Unknown")}</button></td>
+      <td>${esc(r.category || "—")}${r.locked
+            ? `<span class="lock" title="Loan EMI: principal and interest are recalculated from the loan documents">🔒</span>`
+            : `<button type="button" class="edit-btn" data-id="${esc(r.id)}" data-type="${r.txn_type}" title="Change category" aria-label="Change category of ${esc(r.merchant || "transaction")}">✎</button>`}
+          ${r.sub_category ? `<div class="sub">${esc(r.sub_category)}</div>` : ""}</td>
+      <td><span class="pill">${r.txn_type === "credit" ? "Credit" : "Debit"}</span></td>
+      <td class="r num ${r.txn_type === "credit" ? "amt-credit" : "amt-debit"}" style="white-space:nowrap">${r.txn_type === "credit" ? "+" : "−"}${INR2(r.amount)}</td>
+      <td>${esc(r.bank_name || "")}<div class="sub">${esc(r.paid_via)}</div></td>
+      <td>${esc(r.owner || "—")}</td>
+    </tr>`).join("") : `<tr><td colspan="7" class="empty">No transactions match these filters.</td></tr>`;
+
+  const pages = Math.max(1, Math.ceil(t.total / size));
+  $("tx-page-info").textContent = `Page ${state.tx.page} of ${pages}`;
+  $("tx-prev").disabled = state.tx.page <= 1;
+  $("tx-next").disabled = state.tx.page >= pages;
+  for (const th of document.querySelectorAll("#table-tx th.sortable")) {
+    th.setAttribute("aria-sort", th.dataset.sort === state.tx.sort ? (state.tx.direction === "asc" ? "ascending" : "descending") : "none");
+  }
+}
+
+// ── Recategorise ───────────────────────────────────────────────────────────
+let recatRow = null;
+function fillSubs(cat, current) {
+  const subs = (state.taxonomy || {})[cat] || [];
+  $("recat-sub").innerHTML = (subs.length ? "" : `<option value="">—</option>`) +
+    subs.map(s => `<option value="${esc(s)}"${s === current ? " selected" : ""}>${esc(s)}</option>`).join("");
+}
+async function openRecat(id, txnType) {
+  try {
+    const p = await getJSON(`/dashboard/api/recategorise/preview?id=${encodeURIComponent(id)}&txn_type=${txnType}`);
+    recatRow = p;
+    $("recat-what").innerHTML = `<b>${esc(p.merchant || "Unknown")}</b> · ${fmtDate(p.txn_date)} · ${txnType === "credit" ? "+" : "−"}${INR2(p.amount)}<br>
+      Now: ${esc(p.category || "Other")}${p.sub_category ? " / " + esc(p.sub_category) : ""}${p.has_override ? " (changed by hand)" : ""}`;
+    const cats = Object.keys(state.taxonomy || {});
+    $("recat-cat").innerHTML = cats.map(c => `<option value="${esc(c)}"${c === p.category ? " selected" : ""}>${esc(c)}</option>`).join("");
+    fillSubs($("recat-cat").value, p.sub_category);
+    const n = p.same_merchant_count;
+    $("recat-merchant-label").innerHTML = `All ${n > 1 ? n + " transactions" : "transactions"} from “${esc(p.merchant || p.raw_merchant)}”
+      <span class="sub">Also applies to future imports. Matches the exact statement name “${esc(p.raw_merchant)}”.</span>`;
+    document.querySelector('input[name="recat-scope"][value="one"]').checked = true;
+    $("recat-reset").hidden = !p.has_override;
+    $("recat-rule").hidden = !p.rule;
+    $("recat-rule-name").textContent = p.rule ? p.rule.name : "";
+    $("recat-err").style.display = "none";
+    $("recat").showModal();
+    $("recat-cat").focus();
+  } catch (err) { toast("Couldn't open: " + err.message); }
+}
+async function saveRecat(scope) {
+  const body = { id: recatRow.id, txn_type: recatRow.txn_type, category: $("recat-cat").value,
+                 sub_category: $("recat-sub").value, scope };
+  $("recat-save").disabled = true;
+  try {
+    const res = await fetch("/dashboard/api/recategorise", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "HTTP " + res.status);
+    $("recat").close();
+    const to = body.category + (body.sub_category ? " / " + body.sub_category : "");
+    toast(scope === "reset" ? `Back to automatic: ${data.category}${data.sub_category ? " / " + data.sub_category : ""}`
+        : scope === "merchant" ? `${data.changed} transaction${data.changed === 1 ? "" : "s"} from ${data.merchant} → ${to}`
+        : `Changed to ${to}`);
+    refresh();
+  } catch (err) {
+    $("recat-err").textContent = err.message; $("recat-err").style.display = "block";
+  } finally { $("recat-save").disabled = false; }
+}
+let toastTimer;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = "none"; }, 4000);
+}
+$("recat-cat").addEventListener("change", e => fillSubs(e.target.value, ""));
+$("recat-form").addEventListener("submit", e => { e.preventDefault(); saveRecat(document.querySelector('input[name="recat-scope"]:checked').value); });
+$("recat-cancel").addEventListener("click", () => $("recat").close());
+$("recat-reset").addEventListener("click", () => saveRecat("reset"));
+
+// ── Transaction rules ──────────────────────────────────────────────────────
+let ruleChannels = [], ruleEditing = null, previewTimer, previewSeq = 0;
+function ruleSummary(c) {
+  const p = [c.txn_type === "credit" ? "Credits" : "Debits"];
+  if (c.owners?.length) p.push(c.owners.join(" / "));
+  if (c.banks?.length) p.push(c.banks.join(" / "));
+  if (c.paid_via?.length) p.push("via " + c.paid_via.join(" / "));
+  if (c.amount_min != null && c.amount_max != null) p.push(`${INR(c.amount_min)} to under ${INR(c.amount_max)}`);
+  else if (c.amount_min != null) p.push(`at least ${INR(c.amount_min)}`);
+  else if (c.amount_max != null) p.push(`under ${INR(c.amount_max)}`);
+  if (c.date_from || c.date_to) p.push(`${c.date_from ? fmtDate(c.date_from) : "start"} → ${c.date_to ? fmtDate(c.date_to) : "now"}`);
+  if (c.contains?.length) p.push(`mentions “${c.contains.join("” or “")}”`);
+  if (c.excludes?.length) p.push(`not “${c.excludes.join("”, “")}”`);
+  p.push(c.only_unlabelled === false ? "relabels anything" : "unlabelled only");
+  return p.join(" · ");
+}
+async function sendJSON(url, body, method = "POST") {
+  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail
+    : Array.isArray(data.detail) ? data.detail.map(d => `${d.loc?.slice(-1)[0] || ""}: ${d.msg}`).join("; ") : "HTTP " + res.status);
+  return data;
+}
+async function openRules() {
+  try {
+    const d = await getJSON("/dashboard/api/rules");
+    ruleChannels = d.channels; state.rules = d.rules;
+    $("table-rules").tBodies[0].innerHTML = d.rules.length ? d.rules.map(r => `
+      <tr><td><b>${esc(r.name)}</b><div class="sub">${esc(ruleSummary(r.conditions))}</div></td>
+        <td>${esc(r.category)}${r.sub_category ? `<div class="sub">${esc(r.sub_category)}</div>` : ""}${r.merchant_name ? `<div class="sub">as “${esc(r.merchant_name)}”</div>` : ""}</td>
+        <td class="r num">${r.enabled ? r.hits.toLocaleString("en-IN") : "—"}${r.enabled ? `<div class="sub">${INR(r.total)}</div>` : `<div class="sub">paused</div>`}</td>
+        <td><input type="checkbox" class="rule-on" data-id="${r.id}"${r.enabled ? " checked" : ""} aria-label="Rule ${esc(r.name)} on" /></td>
+        <td><button type="button" class="link-btn rule-edit" data-id="${r.id}">Edit</button></td></tr>`).join("")
+      : `<tr><td colspan="5" class="empty">No rules yet. Create one to label a whole group of transactions at once.</td></tr>`;
+    if (!$("rules").open) $("rules").showModal();
+  } catch (err) { toast("Couldn't load rules: " + err.message); }
+}
+function fillChecks(id, values, selected) {
+  $(id).innerHTML = values.map(v => `<label><input type="checkbox" value="${esc(v)}"${selected.includes(v) ? " checked" : ""} />${esc(v)}</label>`).join("");
+}
+const checkedIn = id => [...$(id).querySelectorAll("input:checked")].map(i => i.value);
+function fillRuleSubs(cat, current) {
+  const subs = (state.taxonomy || {})[cat] || [];
+  $("r-sub").innerHTML = (subs.length ? "" : `<option value="">—</option>`) +
+    subs.map(x => `<option value="${esc(x)}"${x === current ? " selected" : ""}>${esc(x)}</option>`).join("");
+}
+// A new rule starts from the dashboard's current filters
+function ruleFromFilters() {
+  const csv = id => msGet(id) ? msGet(id).split(",") : [];
+  const types = csv("f-type");
+  return { conditions: { txn_type: types.length === 1 ? types[0] : "debit", owners: csv("f-owner"), banks: csv("f-bank"),
+           date_from: $("f-start").value || null, date_to: $("f-end").value || null,
+           contains: $("f-merchant").value.trim() ? [$("f-merchant").value.trim()] : [], only_unlabelled: true } };
+}
+async function openRuleEditor(rule, prefill) {
+  try {
+    if (!ruleChannels.length) ruleChannels = (await getJSON("/dashboard/api/rules")).channels;
+  } catch (err) { toast("Couldn't load rules: " + err.message); return; }
+  ruleEditing = rule ? rule.id : null;
+  const r = rule || prefill || {}, c = r.conditions || {};
+  $("rule-title").textContent = rule ? "Edit rule" : "New rule";
+  $("r-name").value = r.name || "";
+  $("r-type").value = c.txn_type || "debit";
+  fillChecks("r-owners", state.meta.owners, c.owners || []);
+  fillChecks("r-banks", state.meta.banks, c.banks || []);
+  fillChecks("r-via", ruleChannels, c.paid_via || []);
+  $("r-min").value = c.amount_min ?? ""; $("r-max").value = c.amount_max ?? "";
+  $("r-from").value = c.date_from || ""; $("r-to").value = c.date_to || "";
+  $("r-contains").value = (c.contains || []).join(", "); $("r-excludes").value = (c.excludes || []).join(", ");
+  $("r-unlabelled").checked = c.only_unlabelled !== false;
+  const cats = Object.keys(state.taxonomy || {});
+  $("r-cat").innerHTML = cats.map(x => `<option value="${esc(x)}"${x === r.category ? " selected" : ""}>${esc(x)}</option>`).join("");
+  fillRuleSubs($("r-cat").value, r.sub_category);
+  $("r-merchant").value = r.merchant_name || "";
+  $("rule-delete").hidden = !rule;
+  $("rule-err").style.display = "none";
+  $("rule-preview").textContent = "Pick at least one condition to see what the rule would match.";
+  $("rule-edit").showModal();
+  $("r-name").focus();
+  schedulePreview();
+}
+function ruleBody() {
+  const num = v => v === "" ? null : Number(v);
+  const words = v => v.split(",").map(x => x.trim()).filter(Boolean);
+  return { name: $("r-name").value.trim(), enabled: true, category: $("r-cat").value, sub_category: $("r-sub").value,
+           merchant_name: $("r-merchant").value.trim() || null,
+           conditions: { txn_type: $("r-type").value, owners: checkedIn("r-owners"), banks: checkedIn("r-banks"),
+             paid_via: checkedIn("r-via"), amount_min: num($("r-min").value), amount_max: num($("r-max").value),
+             date_from: $("r-from").value || null, date_to: $("r-to").value || null,
+             contains: words($("r-contains").value), excludes: words($("r-excludes").value),
+             only_unlabelled: $("r-unlabelled").checked } };
+}
+function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(previewRule, 350); }
+async function previewRule() {
+  const body = ruleBody(), seq = ++previewSeq;
+  body.name ||= "preview";
+  try {
+    const p = await sendJSON("/dashboard/api/rules/preview" + (ruleEditing ? `?id=${ruleEditing}` : ""), body);
+    if (seq !== previewSeq) return;                       // a newer preview is on its way
+    const n = v => v.toLocaleString("en-IN");
+    const alone = p.left_alone > 0
+      ? `<div class="sub">${n(p.left_alone)} more match but ${p.other_rules ? `already have a label (${n(p.other_rules)} from other rules — the first rule wins)` : "already have a label"}${$("r-unlabelled").checked ? "; untick “Only transactions without a label yet” to relabel them" : ""}.</div>` : "";
+    $("rule-preview").innerHTML = `<b>${n(p.count)}</b> transaction${p.count === 1 ? "" : "s"} match · ${INR(p.total)} · <b>${n(p.changes)}</b> would get a new label` + alone +
+      (p.samples.length ? `<table>${p.samples.map(x => `<tr><td class="num" style="white-space:nowrap">${fmtDate(x.txn_date)}</td>
+        <td>${esc(x.merchant || "")}<div class="sub">${esc(x.owner || "—")} · ${esc(x.paid_via)}</div></td>
+        <td>${esc(x.category || "Other")}${x.sub_category ? `<div class="sub">${esc(x.sub_category)}</div>` : ""}</td>
+        <td class="r num">${INR2(x.amount)}</td></tr>`).join("")}</table><div class="sub">Latest ${p.samples.length} shown, with their label now.</div>` : "");
+  } catch (err) { if (seq === previewSeq) $("rule-preview").innerHTML = `<span class="sub">${esc(err.message)}</span>`; }
+}
+async function saveRule() {
+  const body = ruleBody();
+  if (!body.name) { $("rule-err").textContent = "Give the rule a name."; $("rule-err").style.display = "block"; $("r-name").focus(); return; }
+  $("rule-save").disabled = true;
+  try {
+    const r = await sendJSON("/dashboard/api/rules" + (ruleEditing ? `/${ruleEditing}` : ""), body, ruleEditing ? "PUT" : "POST");
+    $("rule-edit").close();
+    toast(`Rule “${r.name}” saved · ${r.hits.toLocaleString("en-IN")} transactions labelled ${r.category}${r.sub_category ? " / " + r.sub_category : ""}`);
+    refresh();
+    if ($("rules").open) openRules();
+  } catch (err) { $("rule-err").textContent = err.message; $("rule-err").style.display = "block"; }
+  finally { $("rule-save").disabled = false; }
+}
+async function deleteRule() {
+  if (!ruleEditing || !confirm("Delete this rule? Its transactions go back to the label they had before.")) return;
+  try {
+    const d = await sendJSON(`/dashboard/api/rules/${ruleEditing}`, null, "DELETE");
+    $("rule-edit").close();
+    toast(`Rule deleted · ${d.restored.toLocaleString("en-IN")} transactions back to their previous label`);
+    refresh();
+    if ($("rules").open) openRules();
+  } catch (err) { $("rule-err").textContent = err.message; $("rule-err").style.display = "block"; }
+}
+$("rules-btn").addEventListener("click", openRules);
+$("tx-rules").addEventListener("click", openRules);
+$("tx-new-rule").addEventListener("click", () => openRuleEditor(null, ruleFromFilters()));
+$("rules-new").addEventListener("click", () => openRuleEditor(null, ruleFromFilters()));
+$("rules-close").addEventListener("click", () => $("rules").close());
+$("table-rules").addEventListener("click", e => {
+  const b = e.target.closest(".rule-edit");
+  if (b) openRuleEditor(state.rules.find(r => r.id === Number(b.dataset.id)));
+});
+$("table-rules").addEventListener("change", async e => {
+  const cb = e.target.closest(".rule-on"); if (!cb) return;
+  cb.disabled = true;
+  try {
+    const r = await sendJSON(`/dashboard/api/rules/${cb.dataset.id}/enabled`, { enabled: cb.checked });
+    toast(r.enabled ? `“${r.name}” on · ${r.hits.toLocaleString("en-IN")} transactions labelled` : `“${r.name}” paused · its transactions are back to their previous label`);
+    refresh(); openRules();
+  } catch (err) { cb.checked = !cb.checked; toast(err.message); }
+  finally { cb.disabled = false; }
+});
+$("rule-form").addEventListener("input", schedulePreview);
+$("rule-form").addEventListener("change", e => { if (e.target.id === "r-cat") fillRuleSubs(e.target.value, ""); schedulePreview(); });
+$("rule-form").addEventListener("submit", e => { e.preventDefault(); saveRule(); });
+$("rule-cancel").addEventListener("click", () => $("rule-edit").close());
+$("rule-delete").addEventListener("click", deleteRule);
+// From the ✎ dialog: a rule that matches transactions like this one
+$("recat-make-rule").addEventListener("click", () => {
+  const p = recatRow;
+  $("recat").close();
+  openRuleEditor(null, { name: `${p.merchant || p.raw_merchant} → ${$("recat-cat").value}`, category: $("recat-cat").value, sub_category: $("recat-sub").value,
+    conditions: { txn_type: p.txn_type, owners: p.owner ? [p.owner] : [], banks: p.bank_name ? [p.bank_name] : [],
+                  paid_via: p.paid_via ? [p.paid_via] : [], contains: p.raw_merchant ? [p.raw_merchant] : [], only_unlabelled: true } });
+});
+$("recat-rule-edit").addEventListener("click", async () => {
+  const id = recatRow?.rule?.id; $("recat").close();
+  try { state.rules = (await getJSON("/dashboard/api/rules")).rules; openRuleEditor(state.rules.find(r => r.id === id)); }
+  catch (err) { toast(err.message); }
+});
+
+// ── Page routing ───────────────────────────────────────────────────────────
+function showPage(page) {
+  page = LEGACY_PAGES[page] || page;
+  state.page = PAGES.includes(page) ? page : "income";
+  for (const p of PAGES) $("page-" + p).classList.toggle("active", p === state.page);
+  for (const a of document.querySelectorAll("nav.tabs a")) {
+    if (a.dataset.page === state.page) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+  syncUrl();
+  refresh();
+}
+
+function filterByMerchant(name) {
+  $("f-merchant").value = name;
+  state.tx.page = 1;
+  describeFilters();
+  // Switching page triggers showPage(), which syncs the URL and loads the data
+  if (state.page !== "transactions") location.hash = "transactions";
+  else onFiltersChanged();
+}
+
+// ── Wiring ─────────────────────────────────────────────────────────────────
+msInit("f-type", [{ value: "debit", label: "Debit" }, { value: "credit", label: "Credit" }]);
+msInit("f-account", [{ value: "bank", label: "Bank account" }, { value: "card", label: "Card" }]);
+for (const id of ["f-bank", "f-owner", "f-category"]) msInit(id, []);
+for (const id of MULTI) msWire(id);
+$("f-preset").addEventListener("change", e => { applyPreset(e.target.value); onFiltersChanged(); });
+for (const id of ["f-start", "f-end"]) $(id).addEventListener("change", () => { $("f-preset").value = "custom"; onFiltersChanged(); });
+$("f-transfers").addEventListener("change", () => onFiltersChanged());
+$("f-merchant").addEventListener("input", () => onFiltersChanged({ debounce: true }));
+
+document.addEventListener("click", e => {
+  const m = e.target.closest(".merchant-link");
+  if (m) filterByMerchant(m.dataset.merchant);
+  const ed = e.target.closest(".edit-btn");
+  if (ed) openRecat(ed.dataset.id, ed.dataset.type);
+  const ih = e.target.closest("#table-inc-payers th.sortable, #table-inc-latest th.sortable");
+  if (ih) sortIncome(ih.closest("table").id === "table-inc-payers" ? "payers" : "credits", ih.dataset.isort);
+  const mh = e.target.closest("#table-merchants th.sortable");
+  if (mh) sortMerchants(mh.dataset.msort);
+  const th = e.target.closest("#table-tx th.sortable");
+  if (th) {
+    const col = th.dataset.sort;
+    state.tx.direction = state.tx.sort === col && state.tx.direction === "desc" ? "asc" : "desc";
+    state.tx.sort = col; state.tx.page = 1;
+    refresh();
+  }
+});
+$("tx-prev").addEventListener("click", () => { state.tx.page--; refresh(); });
+$("tx-next").addEventListener("click", () => { state.tx.page++; refresh(); });
+$("tx-page-size").addEventListener("change", () => { state.tx.page = 1; refresh(); });
+window.addEventListener("hashchange", () => showPage(location.hash.slice(1)));
+// Re-render charts with the other theme's tokens when the OS scheme flips
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => refresh());
+
+(async function init() {
+  const params = new URLSearchParams(location.search);
+  const fromUrl = () => Object.fromEntries(FILTER_KEYS.map(k => [k, params.get(k) || ""]));
+  writeFilters(fromUrl());
+  $("f-preset").value = params.get("start") || params.get("end") ? "custom" : "all";
+  try { await loadMeta(); } catch (err) { showError(err); }
+  // Re-apply after the bank / person / category options exist
+  writeFilters(fromUrl());
+  describeFilters();
+  showPage(location.hash.slice(1));
+})();
+
+setInterval(() => { if (!document.querySelector(".ms-pop:not([hidden])") && !$("recat").open) refresh(); }, 60_000);   // auto-refresh every 60 s
+
+// ── Import controls (upload / ingest) ──────────────────────────────────────
+function resetStatus() {
+  $("ingest-status").textContent = ""; $("ingest-status").className = "";
+  $("ingest-detail").style.display = "none"; $("ingest-detail").innerHTML = "";
+}
+
+function showIngestOutcome(res, data, emptyMessage) {
+  const status = $("ingest-status"), detail = $("ingest-detail");
+  if (!res.ok) {
+    status.textContent = data.detail || "Server error (" + res.status + ")";
+    status.className = "error";
+    return;
+  }
+  if (data.processed_files === 0) {
+    status.textContent = data.message || emptyMessage;
+    status.className = "ok";
+    refresh();
+    return;
+  }
+  const saved = (data.total_saved_debits || 0) + (data.total_saved_credits || 0);
+  const failed = data.total_failed || 0, skipped = data.total_skipped || 0;
+  if (failed === 0) {
+    status.textContent = `${data.processed_files} file(s) — ${saved} saved, ${skipped} skipped`;
+    status.className = "ok";
+  } else if (failed < data.processed_files) {
+    status.innerHTML = `${data.processed_files} file(s) — ${saved} saved, ${skipped} skipped, ${failed} failed &nbsp;<a href="#" style="color:#f8961e" onclick="toggleDetail(event)">see details ▾</a>`;
+    status.className = "warn";
+  } else {
+    status.innerHTML = `All ${data.processed_files} file(s) failed &nbsp;<a href="#" style="color:#ff6b9a" onclick="toggleDetail(event)">see details ▾</a>`;
+    status.className = "error";
+  }
+  if (data.files && data.files.length) {
+    let html = "<table>";
+    for (const f of data.files) {
+      if (f.status === "ok") {
+        const s = (f.saved_debits || 0) + (f.saved_credits || 0);
+        html += `<tr class="ok-row"><td>${esc(f.name)}</td><td>✓ ${s} saved, ${f.skipped || 0} skipped</td></tr>`;
+      } else {
+        const stage = f.stage ? `[${esc(f.stage)}] ` : "";
+        html += `<tr class="err-row"><td>${esc(f.name)}</td><td>✗ ${stage}${esc(f.error || "Unknown error")}</td></tr>`;
+        if (f.resolution) html += `<tr><td></td><td class="resolution">↳ ${esc(f.resolution)}</td></tr>`;
+      }
+    }
+    detail.innerHTML = html + "</table>";
+    if (failed > 0) detail.style.display = "block";
+  }
+  refresh();
+}
+
+async function ingestFiles() {
+  const btn = $("ingest-btn"), status = $("ingest-status");
+  btn.disabled = true; btn.textContent = "Ingesting…"; resetStatus();
+  try {
+    const res = await fetch("/ingest", { method: "POST" });
+    showIngestOutcome(res, await res.json(), "Nothing to process — inbox/ is empty.");
+  } catch (err) {
+    status.textContent = "Network error: " + err.message + " — is the server running?";
+    status.className = "error";
+  } finally {
+    btn.textContent = "⬆ Ingest New Files"; btn.disabled = false;
+  }
+}
+
+async function uploadFiles(fileList) {
+  if (!fileList || fileList.length === 0) return;
+  const btn = $("upload-btn"), status = $("ingest-status"), input = $("pdf-file-input");
+  btn.disabled = true; btn.textContent = "Uploading…"; resetStatus();
+  const form = new FormData();
+  for (const f of fileList) form.append("files", f);
+  form.append("password", $("pdf-password").value);
+  try {
+    const res = await fetch("/upload", { method: "POST", body: form });
+    showIngestOutcome(res, await res.json(), "No files uploaded.");
+  } catch (err) {
+    status.textContent = "Network error: " + err.message + " — is the server running?";
+    status.className = "error";
+  } finally {
+    btn.textContent = "📄 Upload PDF"; btn.disabled = false;
+    input.value = "";   // allow re-selecting the same file
+  }
+}
+
+function toggleDetail(e) {
+  e.preventDefault();
+  const detail = $("ingest-detail");
+  detail.style.display = detail.style.display === "none" ? "block" : "none";
+}
+</script>
+</body>
+</html>

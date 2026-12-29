@@ -1,0 +1,22 @@
+fastapi
+uvicorn
+jinja2
+psycopg2-binary
+# Pure-Python build: Windows Smart App Control blocks SQLAlchemy's compiled .pyd files
+--no-binary sqlalchemy
+sqlalchemy==2.1.3
+# Pin all (incl. transitive) packages to known-good versions — see constraints.txt
+-c constraints.txt
+python-dotenv
+openai
+google-auth
+google-api-python-client
+google-auth-oauthlib
+bs4
+python-dateutil
+pdfplumber
+pikepdf
+pgvector
+python-telegram-bot
+watchdog
+python-multipart

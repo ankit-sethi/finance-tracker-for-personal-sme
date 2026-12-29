@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual env
+venv/
+.env/
+
+# Secrets / credentials
+credentials.json
+token.json
+token.pkl
+*.env
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+
+# Docker
+postgres_data/
+
+# Logs
+*.log
+
+# Raw statement data — transferred by file copy, not git
+RawData/
+
+# Inbox PDFs (processed by watcher — not committed)
+inbox/*.pdf
+inbox/*.password
+inbox/*.password.txt
+inbox/processed/
+inbox/failed/
+
+# Merchant review sheet (contains personal payee names)
+merchant_review.csv
+merchant_review.original.csv
+merchant_review_citi_card.csv
+merchant_categories_final.csv
+
+# Loan config (loan amounts, account fragments)
+loans.csv
+unlabelled_by_value.csv
+personal_mappings.csv
+category_overrides.csv
+user_rules.json
+household.json
+
+# Runtime output
+logs/
+backups/

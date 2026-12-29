@@ -1,0 +1,462 @@
+# Merchant mapping file — edit this file, then run:,,,
+#   python app/admin/manage_mappings.py import,,,,
+#,,,,
+# Columns:,,,,
+#   raw_pattern  — substring matched case-insensitively against the raw merchant field,,,,
+#   clean_name   — canonical name written into the transaction,,,,
+#   category     — top-level category,,,,
+#   sub_category — optional sub-category (leave blank if not needed),,,,
+#   priority     — higher number = checked first (use 10+ to override built-in defaults),,,,
+#,,,,
+# Rules:,,,,
+#   - Lines starting with # are ignored,,,,
+#   - raw_pattern is matched as a substring: 'swiggy' matches 'SWIGGY FOOD DELIVERY LTD',,,,
+#   - More specific patterns should have higher priority than general ones,,,,
+#     e.g. 'swiggy instamart' (priority 10) beats 'swiggy' (priority 0),,,,
+#   - Re-running import is safe — existing rows are updated, not duplicated,,,
+#,,,,
+raw_pattern,clean_name,category,sub_category,priority
+# --- Food & Grocery ---,,,,
+swiggy instamart,Swiggy Instamart,Food,Grocery Delivery,10
+jiomart,JioMart,Shopping,Groceries,10
+achd-hdfcbankltd,HDFC Bank Loan EMI,Bills,Loan EMI,10
+hdfclifecentr,HDFC Life,Income,Insurance Payout,10
+swiggy,Swiggy,Food,Food Delivery,0
+zomato,Zomato,Food,Food Delivery,0
+blinkit,Blinkit,Food,Grocery Delivery,0
+bigbasket,BigBasket,Food,Grocery Delivery,0
+mapro,Mapro,Food,Groceries,0
+hyper store,Hyper Store,Food,Groceries,0
+grateful bread hospitalbangalore,Grateful Bread,Food,Restaurant,0
+# --- Shopping ---,,,,
+amazon,Amazon,Shopping,Online Shopping,0
+flipkart payments,Flipkart,Shopping,Online Shopping,10
+flipkart,Flipkart,Shopping,Online Shopping,0
+myntra,Myntra,Shopping,Fashion,0
+meesho,Meesho,Shopping,Online Shopping,0
+nykaa,Nykaa,Shopping,Beauty,0
+ajio,Ajio,Shopping,Fashion,0
+lifestyle international,Lifestyle,Shopping,Fashion,10
+life style international,Lifestyle,Shopping,Fashion,10
+life style internationa,Lifestyle,Shopping,Fashion,10
+pvh arvind,Tommy Hilfiger,Shopping,Fashion,0
+house of rare,The House of Rare,Shopping,Fashion,0
+# --- Baby Products ---,,,,
+firstcry,FirstCry,Shopping,Baby Products,0
+fss4first,FirstCry,Shopping,Baby Products,0
+# --- Transport ---,,,,
+uber eats,Uber Eats,Food,Food Delivery,10
+uber,Uber,Transport,Ride Hailing,0
+ola,Ola,Transport,Ride Hailing,0
+rapido,Rapido,Transport,Ride Hailing,0
+irctc,IRCTC,Transport,Train,0
+indigo,IndiGo,Transport,Flight,0
+redbus,RedBus,Transport,Bus,0
+# --- Entertainment ---,,,,
+netflix,Netflix,Entertainment,Streaming,0
+spotify,Spotify,Entertainment,Streaming,0
+hotstar,Hotstar,Entertainment,Streaming,0
+apple music,Apple Music,Entertainment,Streaming,0
+youtube premium,YouTube Premium,Entertainment,Streaming,0
+bookmyshow,BookMyShow,Entertainment,Events,0
+# --- Subscriptions ---,,,,
+openai,OpenAI ChatGPT,Subscription,AI,0
+chatgpt,OpenAI ChatGPT,Subscription,AI,10
+# --- Bills & Telecom ---,,,,
+airtel,Airtel,Bills,Telecom,0
+jio,Jio,Bills,Telecom,0
+vi mobile,Vi,Bills,Telecom,0
+bescom,BESCOM,Bills,Electricity,0
+tata power,Tata Power,Bills,Electricity,0
+# --- Bills & Bank ---,,,,
+hdfc bank,HDFC,Bills,Bank,0
+sbi,SBI,Bills,Bank,0
+axis bank,Axis Bank,Bills,Bank,0
+icici,ICICI,Bills,Bank,0
+kotak,Kotak,Bills,Bank,0
+idbi,IDBI,Bills,Bank,0
+# --- Transfers (excluded from spend/income views) ---,,,,
+# Card bill payments: debit on the bank account side,,,,
+ibbillpaydr,HDFC Card Bill Payment,Transfer,Card Payment,20
+autopaysi,HDFC Card Bill Payment,Transfer,Card Payment,20
+federalonecredit,OneCard Bill Payment,Transfer,Card Payment,20
+# Card bill payments: credit on the card statement side,,,,
+autopay thank you,Card Payment Received,Transfer,Card Payment,20
+netbanking funds transfer,Card Payment Received,Transfer,Card Payment,20
+credit card payment,Card Payment Received,Transfer,Card Payment,20
+imps pmt,Card Payment Received,Transfer,Card Payment,20
+payment received,Card Payment Received,Transfer,Card Payment,20
+onecard payment,Card Payment Received,Transfer,Card Payment,20
+netbanking transfer,Card Payment Received,Transfer,Card Payment,20
+mb payment,Card Payment Received,Transfer,Card Payment,20
+si payment,Card Payment Received,Transfer,Card Payment,20
+imps payment,Card Payment Received,Transfer,Card Payment,20
+tele transfer credit,Card Payment Received,Transfer,Card Payment,20
+hdfc_,Card Payment Received,Transfer,Card Payment,20
+# Card EMIs: the purchase counts once (its own category); the conversion credit and
+# principal instalments are transfers; EMI interest and fees are finance charges,,,,
+aggregator,*,Transfer,EMI Conversion,15
+transaction conversion into emi,*,Transfer,EMI Conversion,15
+"offus emi,prin",*,Transfer,EMI Principal,15
+emi principal,*,Transfer,EMI Principal,15
+"offus emi,int",*,Bills,Finance Charges,15
+emi conversion prin,*,Transfer,EMI Principal,15
+emi conversion int,*,Bills,Finance Charges,15
+credit twds me emi conversion,*,Transfer,EMI Conversion,15
+"mer emi ,int",*,Bills,Finance Charges,15
+emi interest,*,Bills,Finance Charges,15
+initial interest,*,Bills,Finance Charges,15
+emi processing fee,*,Bills,Finance Charges,15
+procng fee,*,Bills,Finance Charges,15
+igst-vps,*,Bills,Finance Charges,15
+gst reversal,*,Bills,Finance Charges,15
+fcy markup fee,*,Bills,Finance Charges,15
+payment bounce charges,*,Bills,Finance Charges,15
+rent transaction fee,*,Bills,Finance Charges,15
+# Card bill payments from bank accounts,,,,
+american express cre,Amex Bill Payment,Transfer,Card Payment,20
+credit card bill payment,Card Bill Payment,Transfer,Card Payment,20
+crd-pmnt,Card Bill Payment,Transfer,Card Payment,20
+# Loan EMIs paid from bank accounts (SBI home/car loan, Axis loan, Bajaj Finance),,,,
+=direct dr,SBI Loan EMI,Bills,Loan EMI,10
+int trf frm,SBI Loan EMI,Bills,Loan EMI,10
+=trf to loan,SBI Loan EMI,Bills,Loan EMI,10
+_emi_,Axis Loan EMI,Bills,Loan EMI,10
+bajaj financeltd,Bajaj Finance EMI,Bills,Loan EMI,10
+car loan stamp,SBI Car Loan Charges,Bills,Loan Charges,10
+# Salary and PF credits (employers: personal_mappings.csv),,,,
+employee provident fund,EPFO,Income,PF Withdrawal,10
+# CRED: rent paid by card / via cred.rent; cred.ccbp = CRED credit-card bill payment,,,,
+dreamplug,CRED (Rent),Housing,Rent,10
+cred bangalor,CRED (Rent),Housing,Rent,10
+cred.rent,CRED (Rent),Housing,Rent,10
+cred.ccbp,CRED Card Bill Payment,Transfer,Card Payment,20
+amar service,Amar Service Station,Transport,Fuel,10
+# Brands the card MCC label gets wrong,,,,
+nobroker,NoBroker,Housing,Brokerage,10
+packers,*,Household,Moving,10
+# Brokerage transfers,,,,
+zerodha,*,Transfer,Trading Stocks,10
+# --- Finance / UPI ---,,,,
+upi transfer,UPI Transfer,Finance,UPI,0
+phonepe,PhonePe,Finance,UPI,0
+gpay-utility,Google Pay,Finance,UPI,10
+gpay,Google Pay,Finance,UPI,0
+paytm,Paytm,Finance,Wallet,0
+xpressbees,Xpressbees,Finance,Logistics,0
+# --- Health ---,,,,
+apollo pharmacy,Apollo Pharmacy,Health,Pharmacy,10
+apollo,Apollo,Health,Pharmacy,0
+pharmeasy,PharmEasy,Health,Pharmacy,0
+1mg,1mg,Health,Pharmacy,0
+practo,Practo,Health,Consultation,0
+# --- Personal Care / Grooming ---,,,,
+enrich,Enrich Salon,Personal Care,Grooming,0
+master crop,Master Crop,Personal Care,Grooming,0
+# --- Travel ---,,,,
+makemytrip india,MakeMyTrip,Travel,Booking,10
+makemytrip,MakeMyTrip,Travel,Booking,0
+goibibo,Goibibo,Travel,Booking,0
+# --- Amex payment gateway patterns ---,,,,
+razorpay*zomato,Zomato,Food,Food Delivery,10
+paytm*jubilant,Dominos,Food,Food Delivery,10
+payu*blink,Blinkit,Food,Grocery Delivery,0
+rbl*barkaati,Barkaati Traders,Shopping,General,0
+# --- Home & Lifestyle ---,,,,
+ikea,IKEA,Shopping,Home & Furniture,0
+marks and spencer,Marks & Spencer,Shopping,Fashion,0
+the body shop,The Body Shop,Shopping,Beauty,0
+# --- Insurance ---,,,,
+insurance through amex,AMEX Insurance,Bills,Insurance,0
+term life ins thru amex,AMEX Insurance,Bills,Insurance,0
+# --- International / Tech ---,,,,
+anthropic,Anthropic Claude,Subscription,AI,0
+# --- Brands added 2026-12-26 ---,,,,
+shoppers stop,Shoppers Stop,Shopping,Fashion,10
+instamart,Swiggy Instamart,Food,Grocery Delivery,10
+# --- Dividends (ACH credits from listed companies; beat the generic keywords below) ---,,,,
+# clean_name '*' = keep the merchant's own name and only set the category,,,,
+achc-,*,Income,Dividend,5
+finaldiv,*,Income,Dividend,5
+findiv,*,Income,Dividend,5
+fnldiv,*,Income,Dividend,5
+finldiv,*,Income,Dividend,5
+intdiv,*,Income,Dividend,5
+eqdiv,*,Income,Dividend,5
+ordidiv,*,Income,Dividend,5
+ltddiv,*,Income,Dividend,5
+# --- Generic keywords (negative priority: brands and your own mappings always win) ---,,,,
+# Interest is not here: apply_category_rules.py sets it by account (bank = Income / Interest; card = Bills / Finance Charges),,,,
+# Specific keywords first (-2) so e.g. KARACHISWEETMART is Sweets and SAIBOOKCOLLECTION is Books,,,,
+sweet,*,Food,Sweets & Bakery,-2
+bakery,*,Food,Sweets & Bakery,-2
+baker,*,Food,Sweets & Bakery,-2
+cake,*,Food,Sweets & Bakery,-2
+book,*,Shopping,Books,-2
+stationery,*,Shopping,Stationery,-2
+general store,*,Shopping,Groceries,-2
+generalstore,*,Shopping,Groceries,-2
+fastag,*,Transport,Toll,-2
+chai point,*,Food,Dining,-2
+hospitality,*,Food,Dining,-2
+# Food / Dining (dining + snacks),,,,
+cafe,*,Food,Dining,-5
+restaurant,*,Food,Dining,-5
+hotel,*,Food,Dining,-5
+foods,*,Food,Dining,-5
+canteen,*,Food,Dining,-5
+pizza,*,Food,Dining,-5
+biryani,*,Food,Dining,-5
+misal,*,Food,Dining,-5
+tea,*,Food,Dining,-5
+snack,*,Food,Dining,-5
+kulfi,*,Food,Dining,-5
+paan,*,Food,Dining,-5
+sandwich,*,Food,Dining,-5
+juice,*,Food,Dining,-5
+# Health,,,,
+pharma,*,Health,Medicine,-5
+medical,*,Health,Medicine,-5
+medico,*,Health,Medicine,-5
+chemist,*,Health,Medicine,-5
+drug,*,Health,Medicine,-5
+hospital,*,Health,Hospital,-5
+clinic,*,Health,Doctor,-5
+dental,*,Health,Doctor,-5
+# Personal care,,,,
+salon,*,Personal Care,Grooming,-5
+parlour,*,Personal Care,Grooming,-5
+parlor,*,Personal Care,Grooming,-5
+beauty,*,Personal Care,Grooming,-5
+# Shopping,,,,
+fashion,*,Shopping,Fashion,-5
+boutique,*,Shopping,Fashion,-5
+garment,*,Shopping,Fashion,-5
+textile,*,Shopping,Fashion,-5
+footwear,*,Shopping,Fashion,-5
+saree,*,Shopping,Fashion,-5
+collection,*,Shopping,Fashion,-5
+traders,*,Shopping,Groceries,-5
+trading,*,Shopping,Groceries,-5
+kirana,*,Shopping,Groceries,-5
+grocer,*,Shopping,Groceries,-5
+provision,*,Shopping,Groceries,-5
+dairy,*,Shopping,Groceries,-5
+freshmart,*,Shopping,Groceries,-5
+supermart,*,Shopping,Groceries,-5
+supermarket,*,Shopping,Groceries,-5
+hypermarket,*,Shopping,Groceries,-5
+vegetable,*,Shopping,Groceries,-5
+veg,*,Shopping,Groceries,-5
+steel,*,Shopping,Home & Furniture,-5
+furniture,*,Shopping,Home & Furniture,-5
+hardware,*,Shopping,Home & Furniture,-5
+crockery,*,Shopping,Crockery,-5
+decor,*,Shopping,Home & Furniture,-5
+toy,*,Shopping,Kids,-5
+gift,*,Shopping,Gift,-5
+# Transport,,,,
+petrol,*,Transport,Fuel,-5
+fuel,*,Transport,Fuel,-5
+parking,*,Transport,Parking,-5
+motors,*,Transport,Vehicle,-5
+autoservice,*,Transport,Vehicle,-5
+tours,*,Transport,Ride Hailing,-5
+travels,*,Transport,Ride Hailing,-5
+# Most generic last,,,,
+enterprise,*,Shopping,Others,-8
+store,*,Shopping,Others,-8
+shop,*,Shopping,Others,-8
+# --- Indian brands & keywords (2026-12-27 text-mining pass). Brands priority 0; keywords keep the name ('*') ---,,,,
+starbucks,Starbucks,Food,Dining,0
+subway,Subway,Food,Dining,0
+mcdonald,McDonalds,Food,Dining,0
+burger king,Burger King,Food,Dining,0
+pizza hut,Pizza Hut,Food,Dining,0
+dominos,Dominos,Food,Dining,0
+jubilant,Dominos,Food,Dining,0
+chaayos,Chaayos,Food,Dining,0
+third wave,Third Wave Coffee,Food,Dining,0
+cafe coffee day,Cafe Coffee Day,Food,Dining,0
+haldiram,Haldirams,Food,Dining,0
+bikanervala,Bikanervala,Food,Dining,0
+barbeque nation,Barbeque Nation,Food,Dining,0
+wow momo,Wow Momo,Food,Dining,0
+compass india food,Compass (office cafeteria),Food,Dining,0
+megameals,MegaMeals,Food,Dining,0
+eatsure,EatSure,Food,Food Delivery,0
+udupi,*,Food,Dining,-5
+panipuri,*,Food,Dining,-5
+jalpan,*,Food,Dining,-5
+bhojanalay,*,Food,Dining,-5
+gajak,*,Food,Sweets & Bakery,-5
+mithai,*,Food,Sweets & Bakery,-5
+halwai,*,Food,Sweets & Bakery,-5
+wine,*,Food,Alcohol,-2
+liquor,*,Food,Alcohol,-2
+beer,*,Food,Alcohol,-2
+barley and grapes,*,Food,Alcohol,-2
+dmart,DMart,Shopping,Groceries,0
+avenue supermarts,DMart,Shopping,Groceries,0
+reliance fresh,Reliance Fresh,Shopping,Groceries,0
+reliance smart,Reliance Smart,Shopping,Groceries,0
+more retail,More,Shopping,Groceries,0
+spencer,Spencers,Shopping,Groceries,0
+natures basket,Natures Basket,Shopping,Groceries,0
+star bazaar,Star Bazaar,Shopping,Groceries,0
+ratnadeep,Ratnadeep,Shopping,Groceries,0
+blink commerce,Blinkit,Shopping,Groceries,0
+pay with amaz,Amazon,Shopping,Online Shopping,0
+tata cliq,Tata CLiQ,Shopping,Online Shopping,0
+lenskart,Lenskart,Shopping,Fashion,0
+zudio,Zudio,Shopping,Fashion,0
+westside,Westside,Shopping,Fashion,0
+pantaloons,Pantaloons,Shopping,Fashion,0
+max fashion,Max Fashion,Shopping,Fashion,0
+reliance trends,Trends,Shopping,Fashion,0
+uniqlo,Uniqlo,Shopping,Fashion,0
+bata india,Bata,Shopping,Fashion,0
+decathlon,Decathlon,Shopping,Hobby,0
+croma,Croma,Shopping,Electronics,0
+reliance digital,Reliance Digital,Shopping,Electronics,0
+vijay sales,Vijay Sales,Shopping,Electronics,0
+pepperfry,Pepperfry,Shopping,Home & Furniture,0
+urban ladder,Urban Ladder,Shopping,Home & Furniture,0
+home centre,Home Centre,Shopping,Home & Furniture,0
+grabonrent,GrabOnRent,Shopping,Home & Furniture,0
+furlenco,Furlenco,Shopping,Home & Furniture,0
+rentomojo,RentoMojo,Shopping,Home & Furniture,0
+urbanclap,Urban Company,Personal Care,Grooming,0
+lakme,*,Personal Care,Grooming,-2
+cult.fit,Cult.fit,Personal Care,Fitness,0
+curefit,Cult.fit,Personal Care,Fitness,0
+fitness,*,Personal Care,Fitness,-5
+medplus,MedPlus,Health,Medicine,0
+netmeds,Netmeds,Health,Medicine,0
+thyrocare,Thyrocare,Health,Tests,0
+lal path,Dr Lal PathLabs,Health,Tests,0
+metropolis,Metropolis,Health,Tests,0
+diagnostic,*,Health,Tests,-5
+pathlab,*,Health,Tests,-5
+indian oil,*,Transport,Fuel,0
+iocl,*,Transport,Fuel,0
+bharat petroleum,*,Transport,Fuel,0
+bpcl,*,Transport,Fuel,0
+hpcl,*,Transport,Fuel,0
+hindustan petroleum,*,Transport,Fuel,0
+reliance bp,*,Transport,Fuel,0
+jio-bp,*,Transport,Fuel,0
+filling station,*,Transport,Fuel,-2
+service station,*,Transport,Fuel,-2
+petroleum,*,Transport,Fuel,-2
+petro surcharge,*,Transport,Fuel,-2
+fuel surcharge,*,Transport,Fuel,-2
+namma yatri,Namma Yatri,Transport,Ride Hailing,0
+blusmart,BluSmart,Transport,Ride Hailing,0
+metro rail,*,Transport,Metro,0
+bmrcl,Namma Metro,Transport,Metro,0
+cleartrip,Cleartrip,Travel,Booking,0
+yatra,Yatra,Travel,Booking,0
+ixigo,ixigo,Travel,Booking,0
+easemytrip,EaseMyTrip,Travel,Booking,0
+vistara,Vistara,Travel,Flights,0
+akasa,Akasa Air,Travel,Flights,0
+airasia,AirAsia,Travel,Flights,0
+oyo,OYO,Travel,Hotels,0
+airbnb,Airbnb,Travel,Hotels,0
+treebo,Treebo,Travel,Hotels,0
+zostel,Zostel,Travel,Hotels,0
+hostel,*,Travel,Hotels,-5
+resort,*,Travel,Hotels,-5
+airte,Airtel,Bills,Telecom,2
+spaybbps,*,Bills,Other,1
+vodafone,Vodafone Idea,Bills,Telecom,0
+bsnl,BSNL,Bills,Telecom,0
+act fibernet,ACT Fibernet,Bills,Internet,0
+hathway,Hathway,Bills,Internet,0
+tata play,Tata Play,Bills,Internet,0
+tatasky,Tata Play,Bills,Internet,0
+msedcl,MSEDCL,Bills,Electricity,0
+mahavitaran,MSEDCL,Bills,Electricity,0
+adani electricity,Adani Electricity,Bills,Electricity,0
+electricity,*,Bills,Electricity,-2
+mahanagar gas,Mahanagar Gas,Bills,Gas,0
+indane,Indane Gas,Bills,Gas,0
+bharat gas,Bharat Gas,Bills,Gas,0
+broadband,*,Bills,Internet,-2
+=gst,GST,Bills,Finance Charges,15
+igst @,*,Bills,Finance Charges,15
+cgst,*,Bills,Finance Charges,15
+sgst,*,Bills,Finance Charges,15
+processing fee,*,Bills,Finance Charges,15
+late payment fee,*,Bills,Finance Charges,15
+annual fee,*,Bills,Finance Charges,15
+googleplay,Google Play,Subscription,Apps & Services,0
+google play,Google Play,Subscription,Apps & Services,0
+googlecloud,Google Cloud,Subscription,Apps & Services,0
+google cloud,Google Cloud,Subscription,Apps & Services,0
+apple services,Apple,Subscription,Apps & Services,0
+apple med,Apple,Subscription,Apps & Services,0
+applemedia,Apple,Subscription,Apps & Services,0
+=apple,Apple,Subscription,Apps & Services,0
+microsoft,Microsoft,Subscription,Apps & Services,0
+adobe,Adobe,Subscription,Apps & Services,0
+linkedin,LinkedIn,Subscription,Apps & Services,0
+audible,Audible,Subscription,Apps & Services,0
+github,GitHub,Subscription,Apps & Services,0
+pvr,PVR,Entertainment,Movies,0
+inox,INOX,Entertainment,Movies,0
+cinepolis,Cinepolis,Entertainment,Movies,0
+paytm insider,Insider,Entertainment,Events,0
+udemy,Udemy,Education,Courses,0
+coursera,Coursera,Education,Courses,0
+unacademy,Unacademy,Education,Courses,0
+byju,BYJUS,Education,Courses,0
+nippon,Nippon India MF,Investment,SIP,0
+mutual fund,*,Investment,SIP,0
+groww,Groww,Investment,SIP,0
+kuvera,Kuvera,Investment,SIP,0
+indian clearing corp,*,Investment,Stocks,0
+tata aig,Tata AIG,Insurance,General,0
+hdfc ergo,HDFC Ergo,Insurance,General,0
+icici lombard,ICICI Lombard,Insurance,General,15
+star health,Star Health,Insurance,Health,0
+policybazaar,Policybazaar,Insurance,General,0
+acko,Acko,Insurance,General,0
+bajaj allianz,Bajaj Allianz,Insurance,General,0
+max life,Max Life,Insurance,Life,0
+lic of india,LIC,Insurance,Life,0
+income tax,*,Government,Tax,0
+cbdt,*,Government,Tax,0
+tin nsdl,*,Government,Tax,0
+passport,*,Government,Fees,0
+temple,*,Donation,Donation,-5
+mandir,*,Donation,Donation,-5
+atm wdl,ATM Cash Withdrawal,Transfer,Cash Withdrawal,15
+atm/cash,ATM Cash Withdrawal,Transfer,Cash Withdrawal,15
+cash withdrawal,Cash Withdrawal,Transfer,Cash Withdrawal,15
+=cheq digital private,CheQ Card Bill Payment,Transfer,Card Payment,20
+imps citi: creditcard,Card Bill Payment,Transfer,Card Payment,20
+the new india assurance,New India Assurance (claim),Income,Insurance Payout,30
+hdfcassetmanagcomdiv,HDFC Mutual Fund (dividend),Income,Dividend,30
+onecard fees & charges,OneCard Fees & Charges,Bills,Finance Charges,30
+onecard emi interest & gst,OneCard EMI Interest & GST,Bills,Finance Charges,30
+amex emi principal,Amex EMI Principal,Transfer,EMI Principal,20
+amex emi conversion,Amex EMI Conversion,Transfer,EMI Conversion,20
+amex emi interest & gst,Amex EMI Interest & GST,Bills,Finance Charges,20
+amex finance charges,Amex Finance Charges,Bills,Finance Charges,20
+hdfclife.com,HDFC Life (premium),Insurance,Life,15
+gedditconvenience,Geddit,Shopping,Groceries,10
+actbangalore,ACT Fibernet,Bills,Internet,10
+vivishtechnolog,MyGate (society maintenance),Housing,Maintenance,10
+mygate,MyGate (society maintenance),Housing,Maintenance,10
+carat lane,CaratLane,Shopping,Jewellery,15
+caratlane,CaratLane,Shopping,Jewellery,15
+malabar gold,Malabar Gold & Diamonds,Shopping,Jewellery,15
+fairfield by marriott,Fairfield by Marriott,Travel,Hotels,15
+met life,MetLife,Insurance,Life,15
+metlife,MetLife,Insurance,Life,15
+claude.ai,Claude.ai,Subscription,AI,15
+oasis resource,Job portal (Oasis Resource Management),Education,Career & Jobs,15
+american express bankin,Insurance via Amex,Insurance,General,15
+insurance through amex,Insurance via Amex,Insurance,General,15

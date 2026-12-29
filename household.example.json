@@ -1,0 +1,16 @@
+{
+  "_comment": "Copy to household.json (gitignored) and fill in. owner_names: how each person's name is printed on statements — rows are tagged with whoever appears first. account_owners: fallback owner per bank. card_payments: how a bank narration paying a card bill names the card (regex, e.g. the card's last 4 digits) → that card's bank and owner. description: a few words about the household for the LLM merchant-review prompt.",
+  "description": "a couple in India",
+  "owner_names": {
+    "Alex": ["ALEX KUMAR", "ALEXKUMAR"],
+    "Sam":  ["SAM RAO", "SAMRAO"]
+  },
+  "account_owners": {
+    "HDFC": "Alex",
+    "AXIS": "Sam"
+  },
+  "card_payments": [
+    {"pattern": "american exp", "bank": "AMEX", "owner": "Alex"},
+    {"pattern": "1234",         "bank": "HDFC", "owner": "Sam"}
+  ]
+}
